@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Graça Digital Music — Player Premium</title>
+  <meta name="description" content="Player da Rádio Graça Digital Music — responsivo, com visual hi-tech azul e dourado." />
+
+  <meta name="theme-color" content="#111a36" />
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="https://placehold.co/180x180/111a36/eab308?text=Logo">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  
+  <link rel="icon" href="https://placehold.co/64x64/111a36/eab308?text=Logo" />
+
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <script>
+    // Enable class-based dark mode and custom animations in Tailwind
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          keyframes: {
+            'fade-in': {
+              '0%': { opacity: '0', transform: 'translateY(10px)' },
+              '100%': { opacity: '1', transform: 'translateY(0)' },
+            },
+            'slide-up': {
+              '0%': { transform: 'translateY(100%)' },
+              '100%': { transform: 'translateY(0)' },
+            },
+             'pulse-mic': {
+               '0%, 100%': { transform: 'scale(1)', boxShadow: '0 0 0 0 rgba(234, 179, 8, 0.4)' },
+               '50%': { transform: 'scale(1.1)', boxShadow: '0 0 0 10px rgba(234, 179, 8, 0)' }
+             },
+             'pulse-playing': {
+               '0%, 100%': { opacity: 0.7, transform: 'scale(1)' },
+               '50%': { opacity: 1, transform: 'scale(1.1)' },
+             }
+          },
+          animation: {
+            'fade-in': 'fade-in 0.5s ease-out forwards',
+            'slide-up': 'slide-up 0.3s ease-out forwards',
+            'pulse-mic': 'pulse-mic 1.5s infinite',
+            'pulse-playing': 'pulse-playing 1.5s infinite ease-in-out',
+          },
+        },
+      },
+    }
+  </script>
+  
+  <script src="https://cdn.jsdelivr.net/npm/jsmediatags@3.9.8/dist/jsmediatags.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Poppins', sans-serif;
+      background-color: #f1f5f9; /* slate-100 */
+      transition: background-color 0.3s ease;
+    }
+    .dark body {
+      background: radial-gradient(circle at top right, #1a234a, #0a0f2c 60%);
+    }
+    /* Estilo para mostrar o ícone de música a tocar na lista */
+    .song-item-active svg {
+        display: inline-block !important;
+    }
+    /* Estilos para o slider de volume */
+    .volume-slider {
+        -webkit-appearance: none;
+        appearance: none;
+        cursor: pointer;
+    }
+    .volume-slider::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 16px;
+        height: 16px;
+        background: #ffffff;
+        border: 2px solid #eab308;
+        border-radius: 50%;
+        cursor: pointer;
+        margin-top: -6px; /* Centrar o thumb verticalmente */
+        box-shadow: 0 0 5px rgba(234, 179, 8, 0.5);
+    }
+    .volume-slider::-moz-range-thumb {
+        width: 16px;
+        height: 16px;
+        background: #ffffff;
+        border: 2px solid #eab308;
+        border-radius: 50%;
+        cursor: pointer;
+        box-shadow: 0 0 5px rgba(234, 179, 8, 0.5);
+    }
+  </style>
+
+<script>
+  // This script runs before React to prevent Flash of Incorrect Theme (FOIT)
+  if (localStorage.theme === 'dark' || (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+    document.documentElement.classList.add('dark')
+  } else {
+    document.documentElement.classList.remove('dark')
+  }
+</script>
+
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@18.2.0",
+    "react-dom/client": "https://esm.sh/react-dom@18.2.0/client",
+    "lucide-react": "https://esm.sh/lucide-react@0.378.0"
+  }
+}
+</script>
+</head>
+<body>
+  <noscript>You need to enable JavaScript to run this app.</noscript>
+  <div id="root"></div>
+
+  <script type="module">
+    // Importações de bibliotecas
+    import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
+    import ReactDOM from 'react-dom/client';
+    import { 
+        Youtube, Cross, CheckCircle, SkipBack, Play, Pause, SkipForward, 
+        Shuffle, Heart, Download, Repeat, Repeat1, Volume2, Volume1, VolumeX, 
+        MessageCircle, Send, Facebook, Twitter, Instagram, Link as LinkIcon, 
+        Check, X, ListMusic, Sun, Moon, Cast, Mic, Music2 
+    } from 'lucide-react';
+
+    // --- DADOS ---
+
+    // CORREÇÃO: URL da logo tem de ser um URL ABSOLUTO (completo, com https://)
+    // Substitua este link de placeholder pelo URL da sua logo funcional.
+    const LOGO_URL = "https://placehold.co/512x512/111a36/eab308?text=Sua+Logo";
+
+    // AVISO: O 'musicDatabase' foi alterado para usar URLs de exemplo funcionais.
+    // O erro 'NotSupportedError' ocorria porque os caminhos 'music/...' não existem.
+    // Substitua estes URLs pelos URLs completos das suas próprias músicas MP3.
+    const musicDatabase = [
+    { title: "Nada Pode Nos Separar V1", artist: "Vitor Hugo", id_mp3: "Nada Pode Nos Separar V1" },
+    { title: "Nada Pode Nos Separar V2", artist: "Vitor Hugo", id_mp3: "Nada Pode Nos Separar V2" },
+    { title: "Nova Vida V1", artist: "Vitor Hugo", id_mp3: "Nova Vida V1" },
+    { title: "O Senhor é Meu Pastor Blues v2", artist: "Vitor Hugo", id_mp3: "O Senhor é Meu Pastor Blues v2" },
+    { title: "O Senhor é Meu Pastor Blues – Gaita Expressiva", artist: "Vitor Hugo", id_mp3: "O Senhor é Meu Pastor Blues – Gaita Expressiva" },
+    { title: "Cristo Rei, Jesus é o Senhor!", artist: "Vitor Hugo", id_mp3: "Cristo Rei, Jesus é o Senhor!" },
+    { title: "Cristo Rei, Jesus é o Senhor! v2", artist: "Vitor Hugo", id_mp3: "Cristo Rei, Jesus é o Senhor! v2" },
+    { title: "Descanso na Tempestade", artist: "Vitor Hugo", id_mp3: "Descanso na Tempestade" },
+    { title: "Ele Cuida de Mim v1", artist: "Vitor Hugo", id_mp3: "Ele Cuida de Mim v1" },
+    { title: "Regozijai", artist: "Vitor Hugo", id_mp3: "Regozijai" },
+    { title: "Desperta, ó Pastor de Israel", artist: "Vitor Hugo", id_mp3: "Desperta, ó Pastor de Israel" },
+    { title: "No Nome do Senhor v2", artist: "Vitor Hugo", id_mp3: "No Nome do Senhor v2" },
+    { title: "No Nome do Senhor", artist: "Vitor Hugo", id_mp3: "No Nome do Senhor" },
+    { title: "Santo e Temível", artist: "Vitor Hugo", id_mp3: "Santo e Temível" },
+    { title: "Homens de Fé v2", artist: "Vitor Hugo", id_mp3: "Homens de Fé v2" },
+    { title: "Homens de Fé", artist: "Vitor Hugo", id_mp3: "Homens de Fé" },
+    { title: "Bondade e a Misericórdia", artist: "Vitor Hugo", id_mp3: "Bondade e a Misericórdia" },
+    { title: "O Deus Que Me Vê v2", artist: "Vitor Hugo", id_mp3: "O Deus Que Me Vê v2" },
+    { title: "O Deus Que Me Vê", artist: "Vitor Hugo", id_mp3: "O Deus Que Me Vê" },
+    { title: "Guarda Meu Coração v2", artist: "Vitor Hugo", id_mp3: "Guarda Meu Coração v2" },
+    { title: "Guarda Meu Coração v1", artist: "Vitor Hugo", id_mp3: "Guarda Meu Coração v1" },
+    { title: "Caminho Certo", artist: "Vitor Hugo", id_mp3: "Caminho Certo" },
+    { title: "Perfeita Paz", artist: "Vitor Hugo", id_mp3: "Perfeita Paz" },
+    { title: "Faixa 15 Jehová Shammah", artist: "Vitor Hugo", id_mp3: "Faixa 15 Jehová Shammah" },
+    { title: "Faixa 14 Jehová Rafá", artist: "Vitor Hugo", id_mp3: "Faixa 14 Jehová Rafá" },
+    { title: "Faixa 13 Jehová Rohi", artist: "Vitor Hugo", id_mp3: "Faixa 13 Jehová Rohi" },
+    { title: "Faixa 12 Jehová Sabaoth v2", artist: "Vitor Hugo", id_mp3: "Faixa 12 Jehová Sabaoth v2" },
+    { title: "Faixa 12 Jehová Sabaoth v1", artist: "Vitor Hugo", id_mp3: "Faixa 12 Jehová Sabaoth v1" },
+    { title: "Faixa 11 Jehová Tsidkenu", artist: "Vitor Hugo", id_mp3: "Faixa 11 Jehová Tsidkenu" },
+    { title: "Jehová Shalom v2", artist: "Vitor Hugo", id_mp3: "Jehová Shalom v2" },
+    { title: "Jehová Shalom v1", artist: "Vitor Hugo", id_mp3: "Jehová Shalom v1" },
+    { title: "Faixa 9 Jehová Nissi v2", artist: "Vitor Hugo", id_mp3: "Faixa 9 Jehová Nissi v2" },
+    { title: "Faixa 9 Jehová Nissi v1", artist: "Vitor Hugo", id_mp3: "Faixa 9 Jehová Nissi v1" },
+    { title: "Faixa 8 Jehová Jireh v2", artist: "Vitor Hugo", id_mp3: "Faixa 8 Jehová Jireh v2" },
+    { title: "Faixa 8 Jehová Jireh v1", artist: "Vitor Hugo", id_mp3: "Faixa 8 Jehová Jireh v1" },
+    { title: "Faixa 7 El Roi", artist: "Vitor Hugo", id_mp3: "Faixa 7 El Roi" },
+    { title: "Faixa 6_ El Olam", artist: "Vitor Hugo", id_mp3: "Faixa 6_ El Olam" },
+    { title: "Faixa 5 Adonai", artist: "Vitor Hugo", id_mp3: "Faixa 5 Adonai" },
+    { title: "Faixa 4_ El Shaddai v2", artist: "Vitor Hugo", id_mp3: "Faixa 4_ El Shaddai v2" },
+    { title: "Faixa 4_ El Shaddai v1", artist: "Vitor Hugo", id_mp3: "Faixa 4_ El Shaddai v1" },
+    { title: "Faixa 3_ El Elyon v2", artist: "Vitor Hugo", id_mp3: "Faixa 3_ El Elyon v2" },
+    { title: "Faixa 3_ El Elyon v1", artist: "Vitor Hugo", id_mp3: "Faixa 3_ El Elyon v1" },
+    { title: "Faixa 2_ YHWH", artist: "Vitor Hugo", id_mp3: "Faixa 2_ YHWH" },
+    { title: "Faixa 1 Elohim v2", artist: "Vitor Hugo", id_mp3: "Faixa 1 Elohim v2" },
+    { title: "Faixa 1 Elohim v1", artist: "Vitor Hugo", id_mp3: "Faixa 1 Elohim v1" },
+    { title: "Glória da Sua Graça v3", artist: "Vitor Hugo", id_mp3: "Glória da Sua Graça v3" },
+    { title: "Glória da Sua Graça v2", artist: "Vitor Hugo", id_mp3: "Glória da Sua Graça v2" },
+    { title: "Glória da Sua Graça v1", artist: "Vitor Hugo", id_mp3: "Glória da Sua Graça v1" },
+    { title: "Debaixo da Figueira v2", artist: "Vitor Hugo", id_mp3: "Debaixo da Figueira v2" },
+    { title: "Debaixo da Figueira v1", artist: "Vitor Hugo", id_mp3: "Debaixo da Figueira v1" },
+    { title: "Venha e Veja!", artist: "Vitor Hugo", id_mp3: "Venha e Veja!" },
+    { title: "Como No Tempo de Noé, Mateus 24 v2", artist: "Vitor Hugo", id_mp3: "Como No Tempo de Noé, Mateus 24 v2" },
+    { title: "Como No Tempo de Noé, Mateus 24 v1", artist: "Vitor Hugo", id_mp3: "Como No Tempo de Noé, Mateus 24 v1" },
+    { title: "De Onde Me Virá o Socorro v3", artist: "Vitor Hugo", id_mp3: "De Onde Me Virá o Socorro v3" },
+    { title: "De Onde Me Virá o Socorro _ Salmo 121 v1", artist: "Vitor Hugo", id_mp3: "De Onde Me Virá o Socorro _ Salmo 121 v1" },
+    { title: "De Onde Me Virá o Socorro v2", artist: "Vitor Hugo", id_mp3: "De Onde Me Virá o Socorro v2" },
+    { title: "A Dança dos Redimidos v1", artist: "Vitor Hugo", id_mp3: "A Dança dos Redimidos v1" },
+    { title: "A Dança dos Redimidos v2", artist: "Vitor Hugo", id_mp3: "A Dança dos Redimidos v2" },
+    { title: "Canção da Graça Eterna", artist: "Vitor Hugo", id_mp3: "Canção da Graça Eterna" },
+    { title: "O Rei Voltará v1", artist: "Vitor Hugo", id_mp3: "O Rei Voltará v1" },
+    { title: "O Rei Voltará v2", artist: "Vitor Hugo", id_mp3: "O Rei Voltará v2" },
+    { title: "Nas Tavernas do Céu", artist: "Vitor Hugo", id_mp3: "Nas Tavernas do Céu" },
+    { title: "Canta, Ó Coração Peregrino", artist: "Vitor Hugo", id_mp3: "Canta, Ó Coração Peregrino" },
+    { title: "Dê a Glória a Jesus v2", artist: "Vitor Hugo", id_mp3: "Dê a Glória a Jesus v2" },
+    { title: "Dê a Glória a Jesus v1", artist: "Vitor Hugo", id_mp3: "Dê a Glória a Jesus v1" },
+    { title: "Setenta Vezes Sete v3", artist: "Vitor Hugo", id_mp3: "Setenta Vezes Sete v3" },
+    { title: "Setenta Vezes Sete v2", artist: "Vitor Hugo", id_mp3: "Setenta Vezes Sete v2" },
+    { title: "Setenta Vezes Sete v1", artist: "Vitor Hugo", id_mp3: "Setenta Vezes Sete v1" },
+    { title: "Aleluia! O Cordeiro Reina instrumental v1", artist: "Vitor Hugo", id_mp3: "Aleluia! O Cordeiro Reina instrumental v1" },
+    { title: "Aleluia! O Cordeiro Reina v2", artist: "Vitor Hugo", id_mp3: "Aleluia! O Cordeiro Reina v2" },
+    { title: "Aleluia! O Cordeiro Reina v1", artist: "Vitor Hugo", id_mp3: "Aleluia! O Cordeiro Reina v1" },
+    { title: "Salmo 143 Caminho da Luz v1", artist: "Vitor Hugo", id_mp3: "Salmo 143 Caminho da Luz v1" },
+    { title: "Salmo 143 Caminho da Luz v2", artist: "Vitor Hugo", id_mp3: "Salmo 143 Caminho da Luz v2" },
+    { title: "Salmo 55 Descanso em Teu Cuidado v3", artist: "Vitor Hugo", id_mp3: "Salmo 55 Descanso em Teu Cuidado v3" },
+    { title: "Salmo 55 Descanso em Teu Cuidado v2", artist: "Vitor Hugo", id_mp3: "Salmo 55 Descanso em Teu Cuidado v2" },
+    { title: "Salmo 55 Descanso em Teu Cuidado v1", artist: "Vitor Hugo", id_mp3: "Salmo 55 Descanso em Teu Cuidado v1" },
+    { title: "Uma Porta Está Aberta v2", artist: "Vitor Hugo", id_mp3: "Uma Porta Está Aberta v2" },
+    { title: "Uma Porta Está Aberta v1", artist: "Vitor Hugo", id_mp3: "Uma Porta Está Aberta v1" },
+    { title: "Onde Habita o Trono v2", artist: "Vitor Hugo", id_mp3: "Onde Habita o Trono v2" },
+    { title: "Onde Habita o Trono v1", artist: "Vitor Hugo", id_mp3: "Onde Habita o Trono v1" },
+    { title: "Nem Frio, Nem Quente v2", artist: "Vitor Hugo", id_mp3: "Nem Frio, Nem Quente v2" },
+    { title: "Nem Frio, Nem Quente v1", artist: "Vitor Hugo", id_mp3: "Nem Frio, Nem Quente v1" },
+    { title: "Tens Nome, mas Estás Morto v1", artist: "Vitor Hugo", id_mp3: "Tens Nome, mas Estás Morto v1" },
+    { title: "Tens Nome, mas Estás Morto v2", artist: "Vitor Hugo", id_mp3: "Tens Nome, mas Estás Morto v2" },
+    { title: "Olhos como Chama de Fogo v2", artist: "Vitor Hugo", id_mp3: "Olhos como Chama de Fogo v2" },
+    { title: "Olhos como Chama de Fogo v1", artist: "Vitor Hugo", id_mp3: "Olhos como Chama de Fogo v1" },
+    { title: "Volta ao Primeiro Amor v2", artist: "Vitor Hugo", id_mp3: "Volta ao Primeiro Amor v2" },
+    { title: "Volta ao Primeiro Amor v1", artist: "Vitor Hugo", id_mp3: "Volta ao Primeiro Amor v1" },
+    { title: "Fiel Até a Morte v2", artist: "Vitor Hugo", id_mp3: "Fiel Até a Morte v2" },
+    { title: "Fiel Até a Morte v1", artist: "Vitor Hugo", id_mp3: "Fiel Até a Morte v1" },
+    { title: "Salmo 40, Um Novo Cântico", artist: "Vitor Hugo", id_mp3: "Salmo 40, Um Novo Cântico" },
+    { title: "Ouvir, Perdoar, Amar...v2", artist: "Vitor Hugo", id_mp3: "Ouvir, Perdoar, Amar...v2" },
+    { title: "Ouvir, Perdoar, Amar...v1", artist: "Vitor Hugo", id_mp3: "Ouvir, Perdoar, Amar...v1" },
+    { title: "Fogo do Espírito (bonus)", artist: "Vitor Hugo", id_mp3: "Fogo do Espírito (bonus)" },
+    { title: "Fogo do Espírito (Instrumental v4)", artist: "Vitor Hugo", id_mp3: "Fogo do Espírito (Instrumental v4)" },
+    { title: "Fogo do Espírito (Instrumental v3)", artist: "Vitor Hugo", id_mp3: "Fogo do Espírito (Instrumental v3)" },
+    { title: "Fogo do Espírito (Instrumental v2)", artist: "Vitor Hugo", id_mp3: "Fogo do Espírito (Instrumental v2)" },
+    { title: "Fogo do Espírito (Instrumental v1)", artist: "Vitor Hugo", id_mp3: "Fogo do Espírito (Instrumental v1)" },
+    { title: "Fogo do Espírito v1", artist: "Vitor Hugo", id_mp3: "Fogo do Espírito v1" },
+    { title: "Fogo do Espírito v3", artist: "Vitor Hugo", id_mp3: "Fogo do Espírito v3" },
+    { title: "Fogo do Espírito v2", artist: "Vitor Hugo", id_mp3: "Fogo do Espírito v2" },
+    { title: "No Dia de Pentecostes (Instrumental v2)", artist: "Vitor Hugo", id_mp3: "No Dia de Pentecostes (Instrumental v2)" },
+    { title: "No Dia de Pentecostes (Instrumental v1)", artist: "Vitor Hugo", id_mp3: "No Dia de Pentecostes (Instrumental v1)" },
+    { title: "No Dia de Pentecostes v4", artist: "Vitor Hugo", id_mp3: "No Dia de Pentecostes v4" },
+    { title: "No Dia de Pentecostes v1", artist: "Vitor Hugo", id_mp3: "No Dia de Pentecostes v1" },
+    { title: "No Dia de Pentecostes v2", artist: "Vitor Hugo", id_mp3: "No Dia de Pentecostes v2" },
+    { title: "No Dia de Pentecostes v3", artist: "Vitor Hugo", id_mp3: "No Dia de Pentecostes v3" },
+    { title: "Valente do Rei 4", artist: "Vitor Hugo", id_mp3: "Valente do Rei 4" },
+    { title: "Valente do Rei v1", artist: "Vitor Hugo", id_mp3: "Valente do Rei v1" },
+    { title: "Valente do Rei v3", artist: "Vitor Hugo", id_mp3: "Valente do Rei v3" },
+    { title: "Valente do Rei v2", artist: "Vitor Hugo", id_mp3: "Valente do Rei v2" },
+    { title: "Guerreiros do Eterno Rei v3", artist: "Vitor Hugo", id_mp3: "Guerreiros do Eterno Rei v3" },
+    { title: "Guerreiros do Eterno Rei v1", artist: "Vitor Hugo", id_mp3: "Guerreiros do Eterno Rei v1" },
+    { title: "Guerreiros do Eterno Rei v2", artist: "Vitor Hugo", id_mp3: "Guerreiros do Eterno Rei v2" },
+    { title: "À Glória do Rei", artist: "Vitor Hugo", id_mp3: "À Glória do Rei" },
+    { title: "Em Teu Olhar Eterno v2", artist: "Vitor Hugo", id_mp3: "Em Teu Olhar Eterno v2" },
+    { title: "Em Teu Olhar Eterno v1", artist: "Vitor Hugo", id_mp3: "Em Teu Olhar Eterno v1" },
+    { title: "Clube Santo v1", artist: "Vitor Hugo", id_mp3: "Clube Santo v1" },
+    { title: "Clube Santo", artist: "Vitor Hugo", id_mp3: "Clube Santo" },
+    { title: "Planos de Paz v1", artist: "Vitor Hugo", id_mp3: "Planos de Paz v1" },
+    { title: "Planos de Paz v2", artist: "Vitor Hugo", id_mp3: "Planos de Paz v2" },
+    { title: "Se Apenas Tocar v2", artist: "Vitor Hugo", id_mp3: "Se Apenas Tocar v2" },
+    { title: "Se Apenas Tocar v1", artist: "Vitor Hugo", id_mp3: "Se Apenas Tocar v1" },
+    { title: "Salmo 148 v2", artist: "Vitor Hugo", id_mp3: "Salmo 148 v2" },
+    { title: "Salmo 148 v1", artist: "Vitor Hugo", id_mp3: "Salmo 148 v1" },
+    { title: "Luz Além do Abismo v1", artist: "Vitor Hugo", id_mp3: "Luz Além do Abismo v1" },
+    { title: "Luz Além do Abismo v2", artist: "Vitor Hugo", id_mp3: "Luz Além do Abismo v2" },
+    { title: "Eco do Arrependimento", artist: "Vitor Hugo", id_mp3: "Eco do Arrependimento" },
+    { title: "Correntes do Abismo", artist: "Vitor Hugo", id_mp3: "Correntes do Abismo" },
+    { title: "Correntes do Abismo v1", artist: "Vitor Hugo", id_mp3: "Correntes do Abismo v1" },
+    { title: "Trombeta do Juízo Final Instrumental v2", artist: "Vitor Hugo", id_mp3: "Trombeta do Juízo Final Instrumental v2" },
+    { title: "Trombeta do Juízo Final Instrumental v1", artist: "Vitor Hugo", id_mp3: "Trombeta do Juízo Final Instrumental v1" },
+    { title: "Trombeta do Juízo Final v1", artist: "Vitor Hugo", id_mp3: "Trombeta do Juízo Final v1" },
+    { title: "Trombeta do Juízo Finalv5", artist: "Vitor Hugo", id_mp3: "Trombeta do Juízo Finalv5" },
+    { title: "Trombeta do Juízo Final v3", artist: "Vitor Hugo", id_mp3: "Trombeta do Juízo Final v3" },
+    { title: "Chamas Inapagáveis v3", artist: "Vitor Hugo", id_mp3: "Chamas Inapagáveis v3" },
+    { title: "Chamas Inapagáveis v1", artist: "Vitor Hugo", id_mp3: "Chamas Inapagáveis v1" },
+    { title: "Chamas Inapagáveis v2", artist: "Vitor Hugo", id_mp3: "Chamas Inapagáveis v2" },
+    { title: "Salmo 150 instrumental v2 linda", artist: "Vitor Hugo", id_mp3: "Salmo 150 instrumental v2 linda" },
+    { title: "Salmo 150 instrumental v1", artist: "Vitor Hugo", id_mp3: "Salmo 150 instrumental v1" },
+    { title: "Salmo 150", artist: "Vitor Hugo", id_mp3: "Salmo 150" },
+    { title: "Prisma da Verdade", artist: "Vitor Hugo", id_mp3: "Prisma da Verdade" },
+    { title: "Chamado da Madrugada v2", artist: "Vitor Hugo", id_mp3: "Chamado da Madrugada v2" },
+    { title: "Chamado da Madrugada v1", artist: "Vitor Hugo", id_mp3: "Chamado da Madrugada v1" },
+    { title: "Fogo da Misericórdia", artist: "Vitor Hugo", id_mp3: "Fogo da Misericórdia" },
+    { title: "Eco da Cruz v2", artist: "Vitor Hugo", id_mp3: "Eco da Cruz v2" },
+    { title: "Eco da Cruz v1", artist: "Vitor Hugo", id_mp3: "Eco da Cruz v1" },
+    { title: "Eco da Cruz v4", artist: "Vitor Hugo", id_mp3: "Eco da Cruz v4" },
+    { title: "O clamor de quem caiu e quer recomeçar", artist: "Vitor Hugo", id_mp3: "O clamor de quem caiu e quer recomeçar" },
+    { title: "A Cruz e o Sacrifício de Jesus v2", artist: "Vitor Hugo", id_mp3: "A Cruz e o Sacrifício de Jesus v2" },
+    { title: "A Cruz e o Sacrifício de Jesus v1", artist: "Vitor Hugo", id_mp3: "A Cruz e o Sacrifício de Jesus v1" },
+    { title: "Chamado de Amor v2", artist: "Vitor Hugo", id_mp3: "Chamado de Amor v2" },
+    { title: "Chamado de Amor v1", artist: "Vitor Hugo", id_mp3: "Chamado de Amor v1" },
+    { title: "Rocha Eterna instrumental v2", artist: "Vitor Hugo", id_mp3: "Rocha Eterna instrumental v2" },
+    { title: "Rocha Eterna instrumental v1", artist: "Vitor Hugo", id_mp3: "Rocha Eterna instrumental v1" },
+    { title: "Rocha Eterna outras 4", artist: "Vitor Hugo", id_mp3: "Rocha Eterna outras 4" },
+    { title: "Rocha Eterna outras 3", artist: "Vitor Hugo", id_mp3: "Rocha Eterna outras 3" },
+    { title: "Rocha Eterna v1", artist: "Vitor Hugo", id_mp3: "Rocha Eterna v1" },
+    { title: "Rocha Eterna outras 2", artist: "Vitor Hugo", id_mp3: "Rocha Eterna outras 2" },
+    { title: "Rocha Eterna outras 1", artist: "Vitor Hugo", id_mp3: "Rocha Eterna outras 1" },
+    { title: "Canta Minha Alma v3", artist: "Vitor Hugo", id_mp3: "Canta Minha Alma v3" },
+    { title: "Canta Minha Alma v2", artist: "Vitor Hugo", id_mp3: "Canta Minha Alma v2" },
+    { title: "Canta Minha Alma v1", artist: "Vitor Hugo", id_mp3: "Canta Minha Alma v1" },
+    { title: "Minha Alma Canta v2", artist: "Vitor Hugo", id_mp3: "Minha Alma Canta v2" },
+    { title: "Minha Alma Canta", artist: "Vitor Hugo", id_mp3: "Minha Alma Canta" },
+    { title: "Luz Infinita v2", artist: "Vitor Hugo", id_mp3: "Luz Infinita v2" },
+    { title: "Luz Infinita v1", artist: "Vitor Hugo", id_mp3: "Luz Infinita v1" },
+    { title: "Mesmo Assim, Te Amei", artist: "Vitor Hugo", id_mp3: "Mesmo Assim, Te Amei" },
+    { title: "Ele Me Achou v2", artist: "Vitor Hugo", id_mp3: "Ele Me Achou v2" },
+    { title: "Ele Me Achou v1", artist: "Vitor Hugo", id_mp3: "Ele Me Achou v1" },
+    { title: "Nunca Estou Só v2", artist: "Vitor Hugo", id_mp3: "Nunca Estou Só v2" },
+    { title: "Nunca Estou Só v1", artist: "Vitor Hugo", id_mp3: "Nunca Estou Só v1" },
+    { title: "Nome Acima de Todo Nome", artist: "Vitor Hugo", id_mp3: "Nome Acima de Todo Nome" },
+    { title: "Luz no Abismo", artist: "Vitor Hugo", id_mp3: "Luz no Abismo" },
+    { title: "Justificados pela fé! v2", artist: "Vitor Hugo", id_mp3: "Justificados pela fé! v2" },
+    { title: "Justificados pela fé! v1", artist: "Vitor Hugo", id_mp3: "Justificados pela fé! v1" },
+    { title: "Nova Criatura v2", artist: "Vitor Hugo", id_mp3: "Nova Criatura v2" },
+    { title: "Nova Criatura v1", artist: "Vitor Hugo", id_mp3: "Nova Criatura v1" },
+    { title: "Justificado Pela Fé v3", artist: "Vitor Hugo", id_mp3: "Justificado Pela Fé v3" },
+    { title: "Chamado à Cruz v1", artist: "Vitor Hugo", id_mp3: "Chamado à Cruz v1" },
+    { title: "Chamado à Cruz v2", artist: "Vitor Hugo", id_mp3: "Chamado à Cruz v2" },
+    { title: "Justificado Pela Fé v2", artist: "Vitor Hugo", id_mp3: "Justificado Pela Fé v2" },
+    { title: "Justificado Pela Fé v1", artist: "Vitor Hugo", id_mp3: "Justificado Pela Fé v1" },
+    { title: "Chamado no Deserto v2", artist: "Vitor Hugo", id_mp3: "Chamado no Deserto v2" },
+    { title: "Chamado no Deserto v1", artist: "Vitor Hugo", id_mp3: "Chamado no Deserto v1" },
+    { title: "Tu Sabias Quem Eu Era", artist: "Vitor Hugo", id_mp3: "Tu Sabias Quem Eu Era" },
+    { title: "Tudo Tem Seu Tempo - Eclesiastes 3 v2", artist: "Vitor Hugo", id_mp3: "Tudo Tem Seu Tempo - Eclesiastes 3 v2" },
+    { title: "Tudo Tem Seu Tempo - Eclesiastes 3", artist: "Vitor Hugo", id_mp3: "Tudo Tem Seu Tempo - Eclesiastes 3" },
+    { title: "O Deus Que Marcha à Frente Salmo 68 v3", artist: "Vitor Hugo", id_mp3: "O Deus Que Marcha à Frente Salmo 68 v3" },
+    { title: "Vem, Senhor Jesus! v2", artist: "Vitor Hugo", id_mp3: "Vem, Senhor Jesus! v2" },
+    { title: "Vem, Senhor Jesus! v1", artist: "Vitor Hugo", id_mp3: "Vem, Senhor Jesus! v1" },
+    { title: "O Deus Que Marcha à Frente Salmo 68 v2", artist: "Vitor Hugo", id_mp3: "O Deus Que Marcha à Frente Salmo 68 v2" },
+    { title: "O Deus Que Marcha à Frente Salmo 68 v1", artist: "Vitor Hugo", id_mp3: "O Deus Que Marcha à Frente Salmo 68 v1" },
+    { title: "Levanta Teu Estandarte Salmo 60 v2", artist: "Vitor Hugo", id_mp3: "Levanta Teu Estandarte Salmo 60 v2" },
+    { title: "Levanta Teu Estandarte Salmo 60", artist: "Vitor Hugo", id_mp3: "Levanta Teu Estandarte Salmo 60" },
+    { title: "Não Confio no Meu Arco Salmo 44", artist: "Vitor Hugo", id_mp3: "Não Confio no Meu Arco Salmo 44" },
+    { title: "Rei da Glória Salmo 24 v2", artist: "Vitor Hugo", id_mp3: "Rei da Glória Salmo 24 v2" },
+    { title: "Rei da Glória Salmo 24 v1", artist: "Vitor Hugo", id_mp3: "Rei da Glória Salmo 24 v1" },
+    { title: "Coroa de Vitória Salmo 21", artist: "Vitor Hugo", id_mp3: "Coroa de Vitória Salmo 21" },
+    { title: "O Dia da Angústia Salmo 20", artist: "Vitor Hugo", id_mp3: "O Dia da Angústia Salmo 20" },
+    { title: "O Clamor do Guerreiro Salmo 18 v1", artist: "Vitor Hugo", id_mp3: "O Clamor do Guerreiro Salmo 18 v1" },
+    { title: "Ainda Assim Eu Confiarei", artist: "Vitor Hugo", id_mp3: "Ainda Assim Eu Confiarei" },
+    { title: "Fonte de Salvação Cântico de Isaías (Isaías 12_1–6)", artist: "Vitor Hugo", id_mp3: "Fonte de Salvação Cântico de Isaías (Isaías 12_1–6)" },
+    { title: "Cântico dos Redimidos (Apocalipse 15 2–4)", artist: "Vitor Hugo", id_mp3: "Cântico dos Redimidos (Apocalipse 15 2–4)" },
+    { title: "Meus Olhos Viram Tua Salvação (Cântico de Simeão)", artist: "Vitor Hugo", id_mp3: "Meus Olhos Viram Tua Salvação (Cântico de Simeão)" },
+    { title: "Glória nas Alturas", artist: "Vitor Hugo", id_mp3: "Glória nas Alturas" },
+    { title: "Minha Alma Exalta (cantico de maria)", artist: "Vitor Hugo", id_mp3: "Minha Alma Exalta (cantico de maria)" },
+    { title: "Luz que Nos Guia", artist: "Vitor Hugo", id_mp3: "Luz que Nos Guia" },
+    { title: "Levantou-se Débora (cantico de Debora)", artist: "Vitor Hugo", id_mp3: "Levantou-se Débora (cantico de Debora)" },
+    { title: "Rocha Inabalável (cantico de Davi)", artist: "Vitor Hugo", id_mp3: "Rocha Inabalável (cantico de Davi)" },
+    { title: "Meu Coração Exulta (cantico de Ana)", artist: "Vitor Hugo", id_mp3: "Meu Coração Exulta (cantico de Ana)" },
+    { title: "O Senhor é Guerreiro (Cantico de Moises)", artist: "Vitor Hugo", id_mp3: "O Senhor é Guerreiro (Cantico de Moises)" },
+    { title: "Minha Maior Alegria", artist: "Vitor Hugo", id_mp3: "Minha Maior Alegria" },
+    { title: "Cântico da Noiva v2", artist: "Vitor Hugo", id_mp3: "Cântico da Noiva v2" },
+    { title: "Cântico da Noiva v1", artist: "Vitor Hugo", id_mp3: "Cântico da Noiva v1" },
+    { title: "VEM, SENHOR JESUS", artist: "Vitor Hugo", id_mp3: "VEM, SENHOR JESUS" },
+    { title: "FILHOS DO PAI v2", artist: "Vitor Hugo", id_mp3: "FILHOS DO PAI v2" },
+    { title: "FILHOS DO PAI", artist: "Vitor Hugo", id_mp3: "FILHOS DO PAI" },
+    { title: "DOM DE GRAÇA v2", artist: "Vitor Hugo", id_mp3: "DOM DE GRAÇA v2" },
+    { title: "DOM DE GRAÇA", artist: "Vitor Hugo", id_mp3: "DOM DE GRAÇA" },
+    { title: "O GRANDE TRIBUNAL V2", artist: "Vitor Hugo", id_mp3: "O GRANDE TRIBUNAL V2" },
+    { title: "O GRANDE TRIBUNAL", artist: "Vitor Hugo", id_mp3: "O GRANDE TRIBUNAL" },
+    { title: "À Beira do Abismo", artist: "Vitor Hugo", id_mp3: "À Beira do Abismo" },
+    { title: "Glória ao Nome", artist: "Vitor Hugo", id_mp3: "Glória ao Nome" },
+    { title: "Som do Reino Isaías 9 6", artist: "Vitor Hugo", id_mp3: "Som do Reino Isaías 9 6" },
+    { title: "O Nome Eterno", artist: "Vitor Hugo", id_mp3: "O Nome Eterno" },
+    { title: "Pela Fé Eu Viverei", artist: "Vitor Hugo", id_mp3: "Pela Fé Eu Viverei" },
+    { title: "Eu quero voltar", artist: "Vitor Hugo", id_mp3: "Eu quero voltar" },
+    { title: "Arrependido Salmo 51", artist: "Vitor Hugo", id_mp3: "Arrependido Salmo 51" },
+    { title: "Viver na Luz -1ª Joao", artist: "Vitor Hugo", id_mp3: "Viver na Luz -1ª Joao" },
+    { title: "Viva Esperança - 1 Pedro 1_3-9", artist: "Vitor Hugo", id_mp3: "Viva Esperança - 1 Pedro 1_3-9" },
+    { title: "Mulher Virtuosa - Provérbios 31", artist: "Vitor Hugo", id_mp3: "Mulher Virtuosa - Provérbios 31" },
+    { title: "Grilhões ao Chão - Atos 16", artist: "Vitor Hugo", id_mp3: "Grilhões ao Chão - Atos 16" },
+    { title: "Gigantes Caem - 1 Samuel 17", artist: "Vitor Hugo", id_mp3: "Gigantes Caem - 1 Samuel 17" },
+    { title: "Teu Reino é Eterno - Salmo 145", artist: "Vitor Hugo", id_mp3: "Teu Reino é Eterno - Salmo 145" },
+    { title: "Graça em Meu Lar v2", artist: "Vitor Hugo", id_mp3: "Graça em Meu Lar v2" },
+    { title: "Graça em Meu Lar v1", artist: "Vitor Hugo", id_mp3: "Graça em Meu Lar v1" },
+    { title: "Rasguem o Coração Joel 2-12-32 versão 2", artist: "Vitor Hugo", id_mp3: "Rasguem o Coração Joel 2-12-32 versão 2" },
+    { title: "Rasguem o Coração Joel 2-12-32 versão 1", artist: "Vitor Hugo", id_mp3: "Rasguem o Coração Joel 2-12-32 versão 1" },
+    { title: "🎵 Vem com a Tua Família V2", artist: "Vitor Hugo", id_mp3: "🎵 Vem com a Tua Família V2" },
+    { title: "🎵 Vem com a Tua Família V1", artist: "Vitor Hugo", id_mp3: "🎵 Vem com a Tua Família V1" },
+    { title: "Nosso Legado É Servir", artist: "Vitor Hugo", id_mp3: "Nosso Legado É Servir" },
+    { title: "Sob Suas Asas salmo 91 musica 2", artist: "Vitor Hugo", id_mp3: "Sob Suas Asas salmo 91 musica 2" },
+    { title: "Sob Suas Asas salmo 91 musica 1", artist: "Vitor Hugo", id_mp3: "Sob Suas Asas salmo 91 musica 1" },
+    { title: "O Senhor Reina salmo 93 musica 2", artist: "Vitor Hugo", id_mp3: "O Senhor Reina salmo 93 musica 2" },
+    { title: "O Senhor Reina salmo 93 musica 1", artist: "Vitor Hugo", id_mp3: "O Senhor Reina salmo 93 musica 1" },
+    { title: "Nada Me Faltará_ (inspirada no Salmo 23) 4", artist: "Vitor Hugo", id_mp3: "Nada Me Faltará_ (inspirada no Salmo 23) 4" },
+    { title: "Nada Me Faltará_ (inspirada no Salmo 23) 3", artist: "Vitor Hugo", id_mp3: "Nada Me Faltará_ (inspirada no Salmo 23) 3" },
+    { title: "Nada Me Faltará_ (inspirada no Salmo 23) 2", artist: "Vitor Hugo", id_mp3: "Nada Me Faltará_ (inspirada no Salmo 23) 2" },
+    { title: "Nada Me Faltará_ (inspirada no Salmo 23) 1", artist: "Vitor Hugo", id_mp3: "Nada Me Faltará_ (inspirada no Salmo 23) 1" },
+    { title: "Meu Refúgio é o Senhor Salmos 73_1-28 musica 2", artist: "Vitor Hugo", id_mp3: "Meu Refúgio é o Senhor Salmos 73_1-28 musica 2" },
+    { title: "Meu Refúgio é o Senhor Salmos 73_1-28 musica 1", artist: "Vitor Hugo", id_mp3: "Meu Refúgio é o Senhor Salmos 73_1-28 musica 1" },
+    { title: "A Luz Que Veio ao Mundo João 3_14-21 musica 2", artist: "Vitor Hugo", id_mp3: "A Luz Que Veio ao Mundo João 3_14-21 musica 2" },
+    { title: "A Luz Que Veio ao Mundo João 3_14-21 musica 1", artist: "Vitor Hugo", id_mp3: "A Luz Que Veio ao Mundo João 3_14-21 musica 1" },
+    { title: "_Felizes São!_ (Baseado em Mateus 5_3-12) musica 2", artist: "Vitor Hugo", id_mp3: "_Felizes São!_ (Baseado em Mateus 5_3-12) musica 2" },
+    { title: "_Felizes São!_ (Baseado em Mateus 5_3-12)", artist: "Vitor Hugo", id_mp3: "_Felizes São!_ (Baseado em Mateus 5_3-12)" },
+    { title: "Do Outro Lado do Abismo", artist: "Vitor Hugo", id_mp3: "Do Outro Lado do Abismo" },
+    { title: "QUANDO ELE VIER Mateus 25_31-34 musica 2", artist: "Vitor Hugo", id_mp3: "QUANDO ELE VIER Mateus 25_31-34 musica 2" },
+    { title: "QUANDO ELE VIER Mateus 25_31-34 musica 1", artist: "Vitor Hugo", id_mp3: "QUANDO ELE VIER Mateus 25_31-34 musica 1" },
+    { title: "LÂMPADAS ACESAS Mateus 25_1–13 musica 2", artist: "Vitor Hugo", id_mp3: "LÂMPADAS ACESAS Mateus 25_1–13 musica 2" },
+    { title: "LÂMPADAS ACESAS Mateus 25_1–13 musica 1", artist: "Vitor Hugo", id_mp3: "LÂMPADAS ACESAS Mateus 25_1–13 musica 1" },
+    { title: "ELE VIRÁ! 1 Tessalonicenses 4_13-18", artist: "Vitor Hugo", id_mp3: "ELE VIRÁ! 1 Tessalonicenses 4_13-18" },
+    { title: "Salmo 46 musica 2", artist: "Vitor Hugo", id_mp3: "Salmo 46 musica 2" },
+    { title: "Salmo 46 musica 1", artist: "Vitor Hugo", id_mp3: "Salmo 46 musica 1" },
+    { title: "ARMADURA DA LUZ 2-2", artist: "Vitor Hugo", id_mp3: "ARMADURA DA LUZ 2-2" },
+    { title: "ARMADURA DA LUZ 2", artist: "Vitor Hugo", id_mp3: "ARMADURA DA LUZ 2" },
+    { title: "ARMADURA DA LUZ 1", artist: "Vitor Hugo", id_mp3: "ARMADURA DA LUZ 1" },
+    { title: "Salvos Pela Graça 2", artist: "Vitor Hugo", id_mp3: "Salvos Pela Graça 2" },
+    { title: "Salvos Pela Graça 1", artist: "Vitor Hugo", id_mp3: "Salvos Pela Graça 1" },
+    { title: "Nova Vida em Cristo 1 Efésios 2 1-10", artist: "Vitor Hugo", id_mp3: "Nova Vida em Cristo 1 Efésios 2 1-10" },
+    { title: "Nova Vida em Cristo pop", artist: "Vitor Hugo", id_mp3: "Nova Vida em Cristo pop" },
+    { title: "Ele Se Entregou por Mim v2", artist: "Vitor Hugo", id_mp3: "Ele Se Entregou por Mim v2" },
+    { title: "Ele Se Entregou por Mim", artist: "Vitor Hugo", id_mp3: "Ele Se Entregou por Mim" },
+    { title: "Eu te amo, vovó! 2", artist: "Vitor Hugo", id_mp3: "Eu te amo, vovó! 2" },
+    { title: "Eu te amo, vovó!", artist: "Vitor Hugo", id_mp3: "Eu te amo, vovó!" },
+    { title: "Para o dia do legado", artist: "Vitor Hugo", id_mp3: "Para o dia do legado" },
+    { title: "Cartas de Fogo", artist: "Vitor Hugo", id_mp3: "Cartas de Fogo" },
+    { title: "Amor Que Transforma v1", artist: "Vitor Hugo", id_mp3: "Amor Que Transforma v1" },
+    { title: "Fruto do Céu", artist: "Vitor Hugo", id_mp3: "Fruto do Céu" },
+    { title: "Amor Que Transforma v2", artist: "Vitor Hugo", id_mp3: "Amor Que Transforma v2" },
+];
+    
+    const verses = [
+      { text: "Porque Deus amou tanto o mundo que deu seu Filho único, para que todo o que nele crer não pereça, mas tenha a vida eterna.", reference: "João 3:16" },
+      { text: "O Senhor é meu pastor, e nada me faltará.", reference: "Salmos 23:1" },
+      { text: "Confie no Senhor de todo o coração; não dependa de seu próprio entendimento.", reference: "Provérbios 3:5" },
+      { text: "Posso todas as coisas naquele que me fortalece.", reference: "Filipenses 4:13" },
+      { text: "O Senhor é minha luz e minha salvação; a quem temerei?", reference: "Salmos 27:1" },
+      { text: "O céu e a terra desaparecerão, mas as minhas palavras jamais desaparecerão.", reference: "Mateus 24:35" },
+      { text: "Pois eu sei os planos que tenho para vocês, diz o Senhor. São planos de bem, e não de mal, para lhes dar o futuro e a esperança que anseiam.", reference: "Jeremias 29:11" },
+      { text: "Venham a mim todos vocês que estão cansados e sobrecarregados, e eu lhes darei descanso.", reference: "Mateus 11:28" },
+      { text: "Lancem sobre ele todas as suas ansiedades, pois ele cuida de vocês.", reference: "1 Pedro 5:7" },
+      { text: "Mas os que esperam no Senhor renovarão suas forças. Voarão alto, como águias. Correrão e não se cansarão, caminharão e não desfalecerão.", reference: "Isaías 40:31" },
+      { text: "Sejam fortes e corajosos. Não tenham medo nem desanimem por causa do rei da Assíria e do seu enorme exército, pois conosco está um poder maior que o dele.", reference: "2 Crônicas 32:7" },
+      { text: "O amor é paciente e bondoso. O amor não é ciumento, nem presunçoso. Não é orgulhoso,", reference: "1 Coríntios 13:4" },
+      { text: "Tudo que fizerem, façam de todo o coração, como para o Senhor, e não para os homens,", reference: "Colossenses 3:23" },
+      { text: "Deus é nosso refúgio e nossa fortaleza, auxílio sempre presente na adversidade.", reference: "Salmos 46:1" },
+      { text: "Não se amoldem ao padrão deste mundo, mas transformem-se pela renovação da sua mente, para que sejam capazes de experimentar e comprovar a boa, agradável e perfeita vontade de Deus.", reference: "Romanos 12:2" },
+      { text: "Deem graças em todas as circunstâncias, pois esta é a vontade de Deus para vocês em Cristo Jesus.", reference: "1 Tessalonicenses 5:18" },
+      { text: "O ladrão vem apenas para roubar, matar e destruir; eu vim para que tenham vida e a tenham plenamente.", reference: "João 10:10" },
+      { text: "Combati o bom combate, terminei a corrida, guardei a fé.", reference: "2 Timóteo 4:7" }
+    ];
+
+    // --- COMPONENTES ---
+    
+    // Componente: Cabeçalho
+    const Header = memo(({ onVerifyClick, onThemeToggle, isDarkMode, onInstallClick }) => {
+        return (
+            React.createElement('div', { className: "flex flex-wrap justify-between items-center gap-3" },
+                React.createElement('div', { className: "flex items-center gap-3" },
+                    // CORREÇÃO: Usando a variável LOGO_URL
+                    React.createElement('img', { src: LOGO_URL, alt: "Logo", className: "w-16 h-16 rounded-xl object-cover" }),
+                    React.createElement('div', null,
+                        React.createElement('h1', { className: "text-lg font-semibold text-slate-900 dark:text-white" }, "Graça Digital Music"),
+                        React.createElement('p', { className: "text-sm text-slate-600 dark:text-white/75" }, "Rádio Cristã — Louvor e Adoração")
+                    )
+                ),
+                React.createElement('div', { className: "flex items-center gap-2" },
+                    React.createElement('a', { className: "px-3.5 h-11 rounded-lg bg-gradient-to-r from-yellow-400 to-yellow-500 text-black flex items-center justify-center gap-2 font-semibold text-sm cursor-pointer shadow-lg transition-all duration-200 hover:opacity-90 hover:-translate-y-0.5", href: "https://www.youtube.com/@gra%C3%A7adigitalmusic", target: "_blank", rel: "noreferrer", title: "YouTube (Graça Digital)" },
+                        React.createElement(Youtube, { size: 18 }),
+                        React.createElement('span', null, "Graça Digital")
+                    ),
+                    React.createElement('a', { className: "px-3.5 h-11 rounded-lg bg-gradient-to-r from-yellow-400 to-yellow-500 text-black flex items-center justify-center gap-2 font-semibold text-sm cursor-pointer shadow-lg transition-all duration-200 hover:opacity-90 hover:-translate-y-0.5", href: "https://www.youtube.com/@palavraDeepF%C3%A9", target: "_blank", rel: "noreferrer", title: "YouTube (Deep Fé)" },
+                        React.createElement(Cross, { size: 18 }),
+                        React.createElement('span', null, "Deep Fé")
+                    ),
+                    React.createElement('button', { onClick: onVerifyClick, className: "w-11 h-11 rounded-lg border border-slate-300 dark:border-white/10 bg-transparent text-slate-500 dark:text-white/75 flex items-center justify-center transition-all duration-200 hover:border-yellow-500 hover:text-yellow-400 hover:shadow-[0_0_10px_rgba(234,179,8,0.2)]", title: "Verificar músicas" },
+                        React.createElement(CheckCircle, { size: 20 })
+                    ),
+                    React.createElement('button', { onClick: onThemeToggle, className: "w-11 h-11 rounded-lg border border-slate-300 dark:border-white/10 bg-transparent text-slate-500 dark:text-white/75 flex items-center justify-center transition-all duration-200 hover:border-yellow-500 hover:text-yellow-400 hover:shadow-[0_0_10px_rgba(234,179,8,0.2)]", title: "Mudar tema" },
+                        isDarkMode ? React.createElement(Sun, { size: 20 }) : React.createElement(Moon, { size: 20 })
+                    ),
+                    // BOTÃO DE INSTALAR PWA ADICIONADO
+                    onInstallClick && React.createElement('button', { 
+                        onClick: onInstallClick, 
+                        className: "w-11 h-11 rounded-lg bg-gradient-to-r from-yellow-400 to-yellow-500 text-black flex items-center justify-center transition-all duration-200 shadow-lg hover:opacity-90 hover:-translate-y-0.5", 
+                        title: "Instalar App" 
+                    },
+                        React.createElement(Download, { size: 20 })
+                    )
+                )
+            )
+        );
+    });
+
+    // Componente: Ecrã do Player (Arte, Título, Barra de Progresso)
+    const PlayerDisplay = memo(({ albumArtUrl, title, artist, currentTime, duration, onSeek }) => {
+        const progress = duration > 0 ? (currentTime / duration) * 100 : 0;
+        const formatTime = (time) => {
+            if (isNaN(time) || time === 0) return '00:00';
+            const minutes = Math.floor(time / 60);
+            const seconds = Math.floor(time % 60);
+            return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+        };
+
+        return (
+            React.createElement('div', { className: "flex flex-col gap-4" },
+                React.createElement('div', { key: title, className: "flex items-center gap-4 animate-fade-in" },
+                    // CORREÇÃO: Se 'albumArtUrl' for nulo, mostra um ícone de música em vez do placeholder "GDM"
+                    albumArtUrl ?
+                        React.createElement('img', { src: albumArtUrl, alt: title || 'Album art', className: "w-24 h-24 rounded-lg object-cover shadow-lg flex-shrink-0" }) :
+                        React.createElement('div', { className: "w-24 h-24 rounded-lg bg-slate-200 dark:bg-white/10 flex items-center justify-center text-slate-400 dark:text-white/30 flex-shrink-0" },
+                            React.createElement(Music2, { size: 48 })
+                        ),
+                    React.createElement('div', { className: "flex-1 min-w-0" },
+                        React.createElement('h2', { className: "text-xl sm:text-2xl font-bold text-slate-900 dark:text-white truncate", title: title }, title || 'Carregando...'),
+                        React.createElement('p', { className: "text-sm text-slate-600 dark:text-white/75 mt-1" }, artist || 'Graça Digital Music')
+                    )
+                ),
+                React.createElement('div', null,
+                    React.createElement('div', { className: "w-full h-2.5 rounded-full bg-slate-200 dark:bg-white/10 relative cursor-pointer group", onClick: onSeek, onTouchStart: onSeek },
+                        React.createElement('div', { className: "h-full rounded-full bg-gradient-to-r from-yellow-400 to-yellow-500", style: { width: `${progress}%` } })
+                    ),
+                    React.createElement('div', { className: "flex justify-between text-xs text-slate-500 dark:text-white/80 mt-1" },
+                        React.createElement('span', null, formatTime(currentTime)),
+                        React.createElement('span', null, formatTime(duration))
+                    )
+                )
+            )
+        );
+    });
+
+    // Componente: Botão Grande (Controlos principais)
+    const BigButton = ({ onClick, title, children, isPressed = false, isMain = false, isDisabled = false, extraClasses = '' }) => {
+        const baseClasses = "w-16 h-16 rounded-2xl flex items-center justify-center transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed";
+        const mainClasses = "bg-gradient-to-r from-yellow-400 to-yellow-500 text-black shadow-lg active:translate-y-0.5";
+        const outlineClasses = "bg-transparent border border-slate-300 dark:border-white/15 text-slate-500 dark:text-white/75 hover:border-yellow-500 hover:text-yellow-400 hover:shadow-[0_0_10px_rgba(234,179,8,0.2)]";
+        const pressedClasses = "border-yellow-500 text-yellow-400 shadow-[0_0_10px_rgba(234,179,8,0.2)]";
+
+        return (
+            React.createElement('button', { onClick: onClick, title: title, 'aria-pressed': isPressed, disabled: isDisabled, className: `${baseClasses} ${isMain ? mainClasses : outlineClasses} ${isPressed && !isMain ? pressedClasses : ''} ${extraClasses}` },
+                children
+            )
+        );
+    };
+
+    // Componente: Controlos do Player (Botões)
+    const PlayerControls = memo(({ isPlaying, isShuffling, isFavorite, repeatMode, onPlayPause, onNext, onPrev, onShuffle, onFavorite, onRepeatToggle, onDownload, onCast, isCastingAvailable, isCasting, onVoiceCommand, isListening }) => {
+        return (
+            React.createElement('div', { className: "flex gap-3 items-center justify-center flex-wrap mt-2" },
+                React.createElement(BigButton, { onClick: onPrev, title: "Anterior" }, React.createElement(SkipBack, { size: 28 })),
+                React.createElement(BigButton, { onClick: onPlayPause, title: isPlaying ? "Pausar" : "Tocar", isPressed: isPlaying, isMain: true }, isPlaying ? React.createElement(Pause, { size: 32 }) : React.createElement(Play, { size: 32 })),
+                React.createElement(BigButton, { onClick: onNext, title: "Próxima" }, React.createElement(SkipForward, { size: 28 })),
+                React.createElement(BigButton, { onClick: onShuffle, title: "Aleatório", isPressed: isShuffling }, React.createElement(Shuffle, { size: 28 })),
+                React.createElement(BigButton, { onClick: onRepeatToggle, title: repeatMode === 'all' ? "Repetir playlist" : "Repetir música", isPressed: true }, repeatMode === 'one' ? React.createElement(Repeat1, { size: 28 }) : React.createElement(Repeat, { size: 28 })),
+                React.createElement(BigButton, { onClick: onFavorite, title: "Favoritar", isPressed: isFavorite }, React.createElement(Heart, { size: 28, className: `${isFavorite ? 'fill-current' : ''}` })),
+                React.createElement(BigButton, { onClick: onDownload, title: "Baixar música" }, React.createElement(Download, { size: 28 })),
+                isCastingAvailable && React.createElement(BigButton, { onClick: onCast, title: "Transmitir", isPressed: isCasting }, React.createElement(Cast, { size: 28 })),
+                React.createElement(BigButton, { onClick: onVoiceCommand, title: "Comando de voz", isPressed: isListening, extraClasses: isListening ? 'animate-pulse-mic' : '' }, React.createElement(Mic, { size: 28 }))
+            )
+        );
+    });
+
+    // Componente: Controlo de Volume
+    const VolumeControl = memo(({ volume, isMuted, onVolumeChange, onMuteToggle }) => {
+        const [isDarkMode, setIsDarkMode] = useState(document.documentElement.classList.contains('dark'));
+
+        useEffect(() => {
+            const observer = new MutationObserver((mutations) => {
+                mutations.forEach(mutation => {
+                    if (mutation.attributeName === 'class') {
+                        setIsDarkMode(document.documentElement.classList.contains('dark'));
+                    }
+                });
+            });
+            observer.observe(document.documentElement, { attributes: true });
+            return () => observer.disconnect();
+        }, []);
+
+        const VolumeIcon = () => {
+            if (isMuted || volume === 0) return React.createElement(VolumeX, { size: 20 });
+            if (volume <= 40) return React.createElement(Volume1, { size: 20 });
+            return React.createElement(Volume2, { size: 20 });
+        };
+        
+        const inactiveTrackColor = isDarkMode ? 'rgba(255, 255, 255, 0.1)' : '#e2e8f0';
+
+        return (
+            React.createElement('div', { className: "flex items-center justify-center gap-3 mt-4" },
+                React.createElement('button', { onClick: onMuteToggle, title: "Mudo", className: "w-11 h-11 rounded-lg border border-slate-300 dark:border-white/10 bg-transparent text-slate-500 dark:text-white/75 flex items-center justify-center transition-all duration-200 hover:border-yellow-500 hover:text-yellow-400" },
+                    React.createElement(VolumeIcon, null)
+                ),
+                React.createElement('input', {
+                    type: "range",
+                    min: "0",
+                    max: "100",
+                    value: isMuted ? 0 : volume,
+                    onChange: (e) => onVolumeChange(Number(e.target.value)),
+                    'aria-label': "Volume",
+                    className: "volume-slider w-56 h-2 rounded-full outline-none appearance-none",
+                    style: { background: `linear-gradient(to right, #facc15 0%, #eab308 ${isMuted ? 0 : volume}%, ${inactiveTrackColor} ${isMuted ? 0 : volume}%, ${inactiveTrackColor} 100%)` }
+                }),
+                React.createElement('div', { className: "w-11" }) // Espaçador para equilibrar
+            )
+        );
+    });
+    
+    // Componente: Botões de Partilha
+    const ShareButtons = memo(() => {
+        const [copied, setCopied] = useState(false);
+        const canonicalUrl = 'https://graca-digital-radio.netlify.app'; // URL canónico do site
+        const shareText = `🎵 Sinta a presença de Deus através da música!\nOuça agora a Rádio Graça Digital Music — um canal de louvor e adoração.\n👉 ${canonicalUrl}`;
+
+        const handleCopy = () => {
+             // Fallback para document.execCommand
+            try {
+                const textArea = document.createElement("textarea");
+                textArea.value = canonicalUrl;
+                textArea.style.position = "fixed"; // Para não atrapalhar o scroll
+                textArea.style.left = "-9999px";
+                document.body.appendChild(textArea);
+                textArea.focus();
+                textArea.select();
+                document.execCommand('copy');
+                document.body.removeChild(textArea);
+
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+            } catch (err) {
+                console.error('Falha ao copiar link:', err);
+            }
+        };
+        
+        const ShareButton = ({ onClick, href, title, children }) => (
+            React.createElement('a', { href: href, onClick: onClick, target: "_blank", rel: "noreferrer", title: title, className: "w-11 h-11 rounded-full bg-transparent border border-slate-300 dark:border-white/10 text-slate-500 dark:text-white/75 flex items-center justify-center transition-all duration-200 hover:bg-slate-100 dark:hover:bg-white/5 hover:border-yellow-500 hover:text-yellow-400" },
+                children
+            )
+        );
+
+        return (
+            React.createElement('div', { className: "flex gap-2 justify-center flex-wrap mt-2" },
+                React.createElement(ShareButton, { href: `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`, title: "WhatsApp" }, React.createElement(MessageCircle, { size: 20 })),
+                React.createElement(ShareButton, { href: `https://t.me/share/url?url=${encodeURIComponent(canonicalUrl)}&text=${encodeURIComponent(shareText)}`, title: "Telegram" }, React.createElement(Send, { size: 20 })),
+                React.createElement(ShareButton, { href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(canonicalUrl)}`, title: "Facebook" }, React.createElement(Facebook, { size: 20 })),
+                React.createElement(ShareButton, { href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(shareText)}`, title: "X / Twitter" }, React.createElement(Twitter, { size: 20 })),
+                React.createElement(ShareButton, { href: "https://www.instagram.com/vitorhugopetro1", title: "Instagram" }, React.createElement(Instagram, { size: 20 })),
+                React.createElement(ShareButton, { onClick: handleCopy, title: "Copiar link" }, copied ? React.createElement(Check, { size: 20, className: "text-green-400" }) : React.createElement(LinkIcon, { size: 20 }))
+            )
+        );
+    });
+
+    // Componente: Playlist (Lista de Músicas)
+    const Playlist = memo(({ songs, currentIndex, onSongSelect, isMobile, onClose }) => {
+        const [searchTerm, setSearchTerm] = useState('');
+        const [containerHeight, setContainerHeight] = useState(0);
+        const containerRef = useRef(null);
+        const scrollContainerRef = useRef(null);
+
+        // Memoiza a filtragem das músicas
+        const filteredSongs = React.useMemo(() => {
+            if (!searchTerm) return songs.map((song, index) => ({ ...song, originalIndex: index }));
+            return songs
+                .map((song, index) => ({ ...song, originalIndex: index }))
+                .filter(song =>
+                    song.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                    song.artist.toLowerCase().includes(searchTerm.toLowerCase())
+                );
+        }, [songs, searchTerm]);
+
+        // Observa a altura do container para o scroll
+        useEffect(() => {
+            const element = containerRef.current;
+            if (!element) return;
+            const observer = new ResizeObserver(() => {
+                setContainerHeight(element.offsetHeight);
+            });
+            observer.observe(element);
+            return () => observer.disconnect();
+        }, []);
+        
+        // Efeito para fazer scroll automático para a música ativa
+        useEffect(() => {
+            if (scrollContainerRef.current && containerHeight > 0) {
+                const activeSongIndex = filteredSongs.findIndex(song => song.originalIndex === currentIndex);
+                if (activeSongIndex !== -1) {
+                    const ITEM_HEIGHT = 44; // Altura de cada item (h-11)
+                    const targetScrollTop = activeSongIndex * ITEM_HEIGHT;
+                     scrollContainerRef.current.scrollTo({
+                        top: targetScrollTop - (containerHeight / 2) + (ITEM_HEIGHT / 2),
+                        behavior: 'smooth'
+                    });
+                }
+            }
+        }, [currentIndex, filteredSongs, containerHeight]);
+
+        // Componente interno para um item da música
+        const SongItem = ({ song }) => (
+             React.createElement('button', {
+                key: song.originalIndex,
+                onClick: () => onSongSelect(song.originalIndex),
+                className: `w-full text-left p-2.5 rounded-lg transition-colors duration-200 truncate h-11 flex items-center justify-between song-item ${song.originalIndex === currentIndex ? 'song-item-active bg-gradient-to-r from-yellow-400 to-yellow-500 text-black font-bold' : 'hover:bg-slate-100 dark:hover:bg-white/5'}`
+            },
+               React.createElement('span', null, song.title),
+               React.createElement(Music2, { className: "hidden animate-pulse-playing", size: 18 })
+            )
+        );
+        
+        const playlistContent = React.createElement(React.Fragment, null,
+            isMobile ? (
+                 React.createElement('div', { className: "flex justify-between items-center mb-4 flex-shrink-0" },
+                    React.createElement('h3', { className: "text-xl font-bold text-slate-900 dark:text-white" }, "Próximas Músicas"),
+                    React.createElement('button', { onClick: onClose, className: "w-9 h-9 flex items-center justify-center rounded-full bg-slate-100 dark:bg-white/10 text-slate-500 dark:text-white" },
+                        React.createElement(X, { size: 20 })
+                    )
+                )
+            ) : (
+                React.createElement('div', { className: "flex justify-between items-center mb-2.5 flex-shrink-0" },
+                    React.createElement('strong', { className: "text-slate-900 dark:text-white text-lg" }, "Playlist"),
+                    React.createElement('small', { className: "text-slate-500 dark:text-white/80" }, `${filteredSongs.length} músicas`)
+                )
+            ),
+            React.createElement('input', {
+                type: "text",
+                placeholder: "Buscar música...",
+                'aria-label': "Buscar músicas",
+                value: searchTerm,
+                onChange: (e) => setSearchTerm(e.target.value),
+                className: "w-full p-2.5 mb-2 rounded-lg border border-slate-300 dark:border-white/10 bg-transparent text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-yellow-500 flex-shrink-0"
+            }),
+            // Container com scroll
+             React.createElement('div', { ref: containerRef, className: "flex-grow overflow-y-auto pr-2 -mr-2 relative min-h-0" },
+                 React.createElement('div', { ref: scrollContainerRef, className: "h-full overflow-y-auto" },
+                    filteredSongs.map(song => React.createElement(SongItem, { song, key: song.originalIndex }))
+                )
+            )
+        );
+
+        // Renderização para telemóvel (modal)
+        if (isMobile) {
+             return React.createElement('div', { className: "fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex flex-col justify-end", onClick: onClose },
+                React.createElement('div', { className: "bg-white dark:bg-[#111a36] h-[85vh] rounded-t-2xl flex flex-col p-5 animate-slide-up", onClick: (e) => e.stopPropagation() },
+                    playlistContent
+                )
+            );
+        }
+
+        // Renderização para desktop (barra lateral)
+        return playlistContent;
+    });
+
+    // Componente: Visualizador de Áudio
+    const AudioVisualizer = memo(({ isPlaying, audioRef }) => {
+        const canvasRef = useRef(null);
+        const audioContextRef = useRef(null); // { context, analyser, source }
+        const animationFrameIdRef = useRef(null);
+        
+        useEffect(() => {
+            const initializeAudioContext = () => {
+                if (!audioRef.current || audioContextRef.current) return;
+                try {
+                    const context = new (window.AudioContext || window.webkitAudioContext)();
+                    const analyser = context.createAnalyser();
+                    analyser.fftSize = 128; // Menos barras, mais desempenho
+                    const source = context.createMediaElementSource(audioRef.current);
+                    source.connect(analyser);
+                    analyser.connect(context.destination);
+                    audioContextRef.current = { context, analyser, source };
+                } catch (e) {
+                    console.warn("Erro ao inicializar AudioContext. O áudio pode não ter sido iniciado por um gesto do utilizador.", e);
+                }
+            };
+            
+            const draw = () => {
+                const canvas = canvasRef.current;
+                const { analyser } = audioContextRef.current || {};
+                if (!canvas || !analyser) return;
+
+                const bufferLength = analyser.frequencyBinCount;
+                const dataArray = new Uint8Array(bufferLength);
+                analyser.getByteFrequencyData(dataArray);
+
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+                
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                const barWidth = (canvas.width / bufferLength) * 0.9;
+                let x = 0;
+                
+                // Gradiente Dourado
+                const grad = ctx.createLinearGradient(0, 0, canvas.width, 0);
+                grad.addColorStop(0, '#facc15'); // yellow-400
+                grad.addColorStop(1, '#eab308'); // yellow-500
+                ctx.fillStyle = grad;
+
+                for (let i = 0; i < bufferLength; i++) {
+                    const barHeight = (dataArray[i] / 255) * canvas.height * 0.9;
+                    const y = (canvas.height - barHeight) / 2; // Centraliza as barras
+                    ctx.fillRect(x, y, barWidth, barHeight);
+                    x += barWidth + 2; // Espaçamento
+                }
+                animationFrameIdRef.current = requestAnimationFrame(draw);
+            };
+
+            if (isPlaying) {
+                if (!audioContextRef.current) initializeAudioContext();
+                const { context } = audioContextRef.current || {};
+                // O áudio context pode estar suspenso por política do navegador
+                if(context?.state === 'suspended') {
+                    context.resume().catch(e => console.warn("Falha ao resumir AudioContext:", e));
+                }
+                if (!animationFrameIdRef.current && audioContextRef.current) draw();
+            } else {
+                if (animationFrameIdRef.current) cancelAnimationFrame(animationFrameIdRef.current);
+                animationFrameIdRef.current = null;
+            }
+
+            return () => {
+                if (animationFrameIdRef.current) cancelAnimationFrame(animationFrameIdRef.current);
+            };
+        }, [isPlaying, audioRef]);
+
+        return React.createElement('canvas', { ref: canvasRef, className: "w-full h-[72px] rounded-lg mt-3" });
+    });
+
+    // Componente: Modal de Verificação
+    const VerifyModal = memo(({ isOpen, onClose, songs }) => {
+        const [status, setStatus] = useState('idle'); // idle, running, done
+        const [report, setReport] = useState([]); // Array de músicas com erro
+        const [progress, setProgress] = useState(0);
+
+        useEffect(() => {
+            if (isOpen && status === 'idle') {
+                const verify = async () => {
+                    setStatus('running');
+                    const broken = [];
+                    for (let i = 0; i < songs.length; i++) {
+                        setProgress(i + 1);
+                        try {
+                            // CORREÇÃO: Verificar o 'url' completo em vez do caminho relativo
+                            const res = await fetch(songs[i].url, { method: 'HEAD', cache: 'no-cache', mode: 'cors' });
+                            if (!res.ok) broken.push({ title: songs[i].title, reason: `HTTP ${res.status}` });
+                        } catch (e) { 
+                            console.warn("Erro ao verificar música (pode ser CORS):", e);
+                            // Assumir que é um erro de CORS e não um 404
+                            if (e.name === 'TypeError') {
+                                // Não é possível verificar (provavelmente CORS), não marcar como quebrado.
+                            } else {
+                                broken.push({ title: songs[i].title, reason: 'Erro de rede' }); 
+                            }
+                        }
+                        await new Promise(r => setTimeout(r, 30)); // Pequena pausa
+                    }
+                    setReport(broken);
+                    setStatus('done');
+                };
+                verify();
+            } else if (!isOpen) setStatus('idle'); // Resetar ao fechar
+        }, [isOpen, songs, status]);
+
+        if (!isOpen) return null;
+
+        const renderContent = () => {
+            if (status === 'running') return React.createElement('div', { className: "text-center" }, `Verificando ${progress} de ${songs.length}...`);
+            if (status === 'done') {
+                if (report.length === 0) return React.createElement('div', { className: "text-green-400" }, `✅ Todas as ${songs.length} músicas parecem estar online. (Nota: Erros de CORS podem ocultar problemas)`);
+                return React.createElement('div', null, React.createElement('div', { className: "text-red-400 font-bold mb-2" }, `⚠️ ${report.length} problema(s) encontrados:`),
+                    React.createElement('ul', { className: "list-disc list-inside space-y-1 text-sm" },
+                        report.map((item, i) => React.createElement('li', { key: i }, `${item.title} — ${item.reason}`))
+                    )
+                );
+            }
+            return null;
+        };
+
+        return React.createElement('div', { className: "fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4", onClick: onClose },
+            React.createElement('div', { className: "bg-white dark:bg-[#111a36] w-full max-w-2xl rounded-xl p-5 border border-slate-200 dark:border-yellow-500/20 shadow-lg text-slate-900 dark:text-white", onClick: e => e.stopPropagation() },
+                React.createElement('div', { className: "flex justify-between items-center mb-4" },
+                    React.createElement('h3', { className: "text-lg font-bold" }, "Relatório de Verificação"),
+                    React.createElement('button', { onClick: onClose, className: "p-2 rounded-full hover:bg-slate-100 dark:hover:bg-white/10" }, React.createElement(X, { size: 20 }))
+                ),
+                React.createElement('div', { className: "max-h-96 overflow-y-auto pr-2" }, renderContent())
+            )
+        );
+    });
+    
+    // Componente: Botão Flutuante do WhatsApp
+    const FloatingWhatsappButton = memo(() => (
+        React.createElement('a', { href: "https://api.whatsapp.com/send?phone=5524988212712&text=Olá!%20Gostaria%20de%20falar%20com%20o%20autor%20da%20Rádio%20Graça%20Digital%20Music%20🙏", target: "_blank", rel: "noreferrer", className: "fixed right-4 bottom-4 z-40 bg-gradient-to-r from-green-500 to-teal-600 text-white px-4 py-2.5 rounded-full flex items-center gap-2.5 shadow-xl transition-transform hover:scale-105" },
+            React.createElement(MessageCircle, { size: 22 }),
+            React.createElement('span', { className: "font-bold text-sm hidden sm:inline" }, "Fale ao vivo com o Autor")
+        )
+    ));
+
+    // Componente: Versículo Bíblico
+    const BibleVerse = memo(({ text, reference }) => (
+        React.createElement('div', { key: reference, className: "mt-4 p-4 rounded-lg bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 text-center animate-fade-in" },
+            React.createElement('p', { className: "italic text-slate-700 dark:text-white/90" }, `"${text}"`),
+            React.createElement('p', { className: "mt-2 font-semibold text-sm text-slate-500 dark:text-yellow-400" }, reference)
+        )
+    ));
+    
+    // Componente: Gatilho da Playlist (Telemóvel)
+    const MobilePlaylistTrigger = memo(({ currentSong, albumArtUrl, onClick }) => (
+        React.createElement('button', { onClick: onClick, className: "w-full flex items-center gap-3 p-2 rounded-lg bg-slate-100 dark:bg-white/5 hover:bg-slate-200 dark:hover:bg-white/10 transition-colors" },
+            // CORREÇÃO: Se 'albumArtUrl' for nulo, mostra um ícone de música
+            albumArtUrl ?
+                React.createElement('img', { src: albumArtUrl, alt: currentSong?.title || 'Album Art', className: "w-12 h-12 rounded object-cover" }) :
+                React.createElement('div', { className: "w-12 h-12 rounded object-cover bg-slate-200 dark:bg-white/10 flex items-center justify-center text-slate-400 dark:text-white/30" },
+                    React.createElement(Music2, { size: 24 })
+                ),
+            React.createElement('div', { className: "flex-1 text-left overflow-hidden" },
+                React.createElement('p', { className: "font-semibold truncate text-slate-800 dark:text-white" }, currentSong?.title || 'Carregando...'),
+                React.createElement('p', { className: "text-sm text-slate-500 dark:text-white/70" }, currentSong?.artist || '...')
+            ),
+            React.createElement('div', { className: "flex items-center gap-2 text-slate-500 dark:text-white/70" },
+                React.createElement('span', null, "Ver Fila"),
+                React.createElement(ListMusic, null)
+            )
+        )
+    ));
+    
+    // --- COMPONENTE PRINCIPAL APP ---
+    const App = () => {
+        // Estado das músicas
+        const [songs] = useState(musicDatabase);
+        const [currentIndex, setCurrentIndex] = useState(0);
+        
+        // Estado do player
+        const [isPlaying, setIsPlaying] = useState(false);
+        const [isShuffling, setIsShuffling] = useState(false);
+        const [repeatMode, setRepeatMode] = useState('all'); // 'all', 'one'
+        const [favorites, setFavorites] = useState(() => JSON.parse(localStorage.getItem('gdm-favorites') || '[]'));
+        
+        // Estado do áudio
+        const [currentTime, setCurrentTime] = useState(0);
+        const [duration, setDuration] = useState(0);
+        const [volume, setVolume] = useState(() => Number(localStorage.getItem('gdm-volume') || 80));
+        const [isMuted, setIsMuted] = useState(() => localStorage.getItem('gdm-muted') === 'true');
+        
+        // Estado da UI
+        const [isModalOpen, setIsModalOpen] = useState(false);
+        // CORREÇÃO: Mudar a arte de álbum padrão para 'null' em vez do placeholder "GDM".
+        const [albumArt, setAlbumArt] = useState(null);
+        const [currentVerse, setCurrentVerse] = useState(null);
+        const [isMobilePlaylistOpen, setIsMobilePlaylistOpen] = useState(false);
+        const [theme, setTheme] = useState(() => localStorage.getItem('theme') || 'system');
+        
+        // Estado de funcionalidades (Cast, Voice)
+        const [isCastingAvailable, setIsCastingAvailable] = useState(false);
+        const [isCasting, setIsCasting] = useState(false);
+        const [isListening, setIsListening] = useState(false);
+        // ADICIONADO: Estado para o prompt de instalação do PWA
+        const [installPrompt, setInstallPrompt] = useState(null);
+        
+        // Referências
+        const audioRef = useRef(null);
+        const currentBlobUrl = useRef(null); // Para limpar a URL da arte do álbum
+        
+        const currentSong = songs[currentIndex];
+        const isDarkMode = theme === 'dark' || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+
+        // Efeito: Gerir o tema (Dark/Light)
+        useEffect(() => {
+            if (isDarkMode) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+            localStorage.setItem('theme', theme);
+        }, [theme, isDarkMode]);
+        
+        // ADICIONADO: Efeito para capturar o evento de instalação (PWA)
+        useEffect(() => {
+            const handler = (e) => {
+                e.preventDefault();
+                setInstallPrompt(e);
+            };
+            window.addEventListener('beforeinstallprompt', handler);
+            return () => window.removeEventListener('beforeinstallprompt', handler);
+        }, []);
+
+        const handleThemeToggle = () => {
+            if (isDarkMode) {
+                setTheme('light');
+            } else {
+                setTheme('dark');
+            }
+        };
+
+        // Funções de controlo (memoizadas)
+        const playSong = useCallback(() => {
+            const audio = audioRef.current;
+            if (!audio) return;
+            
+            const playPromise = audio.play();
+            if (playPromise !== undefined) {
+                playPromise.then(() => {
+                    const { context } = audioContextRef.current || {};
+                    if(context?.state === 'suspended') {
+                        context.resume().catch(e => console.warn("Falha ao resumir AudioContext no play:", e));
+                    }
+                }).catch(e => {
+                    console.error("Erro ao tocar áudio (Pode ser interação do usuário):", e);
+                    setIsPlaying(false); // Força o estado para 'pausa' se falhar
+                });
+            }
+        }, []); // Removido setIsPlaying das dependências
+        const pauseSong = useCallback(() => { 
+            audioRef.current?.pause(); 
+        }, []);
+
+        // Função: Próxima música
+        const handleNext = useCallback(() => {
+            if (isShuffling) {
+                setCurrentIndex(i => {
+                    let next;
+                    do { next = Math.floor(Math.random() * songs.length); } while (songs.length > 1 && next === i);
+                    return next;
+                });
+            } else {
+                setCurrentIndex(i => (i + 1) % songs.length);
+            }
+        }, [isShuffling, songs.length]);
+        
+        // Função: Música anterior
+        const handlePrev = useCallback(() => setCurrentIndex(i => (i - 1 + songs.length) % songs.length), [songs.length]);
+
+        // Efeito: Tocar ou Pausar quando 'isPlaying' muda
+        // CORREÇÃO: Removido 'currentIndex' daqui.
+        useEffect(() => {
+            if (isPlaying) {
+                playSong();
+            } else {
+                pauseSong();
+            }
+        }, [isPlaying, playSong, pauseSong]); 
+        
+        // Efeito: Gerir eventos do áudio (tempo, fim, etc.)
+        useEffect(() => {
+            const audio = audioRef.current;
+            if (!audio) return;
+            audio.loop = repeatMode === 'one';
+            const timeUpdate = () => setCurrentTime(audio.currentTime);
+            const loadedData = () => {
+                setDuration(audio.duration);
+                // CORREÇÃO: Tocar automaticamente se o estado global for 'isPlaying'
+                // Isto corrige o "no supported sources" ao mudar de faixa
+                if (isPlaying) {
+                    playSong();
+                }
+            };
+            const ended = () => { if (repeatMode !== 'one') handleNext(); };
+            audio.addEventListener('timeupdate', timeUpdate);
+            audio.addEventListener('loadeddata', loadedData);
+            audio.addEventListener('ended', ended);
+            return () => {
+                audio.removeEventListener('timeupdate', timeUpdate);
+                audio.removeEventListener('loadeddata', loadedData);
+                audio.removeEventListener('ended', ended);
+            };
+        }, [repeatMode, handleNext, isPlaying, playSong]); // Adicionado isPlaying e playSong
+        
+        // Efeito: Integração com MediaSession API (controlos do SO)
+         useEffect(() => {
+            if ('mediaSession' in navigator && currentSong) {
+                try {
+                    navigator.mediaSession.metadata = new MediaMetadata({
+                        title: currentSong.title, artist: currentSong.artist, album: 'Graça Digital Music',
+                        // CORREÇÃO: Usando a variável LOGO_URL (que agora é um URL absoluto)
+                        artwork: [{ src: LOGO_URL, sizes: '512x512', type: 'image/png' }]
+                    });
+                } catch(e) {
+                    console.error("Erro ao definir MediaMetadata (URL da logo inválido?):", e);
+                }
+                ['play', 'pause', 'previoustrack', 'nexttrack'].forEach(a => {
+                    try { navigator.mediaSession.setActionHandler(a, null); } catch(e) {}
+                });
+                try { navigator.mediaSession.setActionHandler('play', () => setIsPlaying(true)); } catch(e) {}
+                try { navigator.mediaSession.setActionHandler('pause', () => setIsPlaying(false)); } catch(e) {}
+                try { navigator.mediaSession.setActionHandler('previoustrack', handlePrev); } catch(e) {}
+                try { navigator.mediaSession.setActionHandler('nexttrack', handleNext); } catch(e) {}
+            }
+        }, [currentSong, handlePrev, handleNext]); // Removido playSong/pauseSong, usar setIsPlaying
+
+        // Efeito: Atualizar estado do MediaSession
+        useEffect(() => {
+            if ('mediaSession' in navigator) {
+                try {
+                    navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused';
+                } catch(e) {}
+            }
+        }, [isPlaying]);
+
+        // Efeito: Carregar metadados (arte) e versículo quando a música muda
+        useEffect(() => {
+            if (!currentSong) return;
+            
+            // CORREÇÃO: Forçar o 'load()' da nova música.
+            // O evento 'loadeddata' tratará de dar play se 'isPlaying' for true.
+            if (audioRef.current) {
+                audioRef.current.load();
+            }
+
+            if (currentBlobUrl.current) URL.revokeObjectURL(currentBlobUrl.current);
+            setAlbumArt(null); // Reset para null
+            
+            const songUrl = currentSong.url; 
+            
+            // Tentar ler a arte da capa do MP3
+            if (window.jsmediatags) {
+                window.jsmediatags.read(songUrl, {
+                    onSuccess: tag => {
+                        const { picture } = tag.tags;
+                        if (picture) {
+                            const url = URL.createObjectURL(new Blob([new Uint8Array(picture.data)], { type: picture.format }));
+                            setAlbumArt(url);
+                            currentBlobUrl.current = url;
+                        }
+                    },
+                    onError: e => console.warn(`Erro ao ler metadados (pode ser CORS):`, e.type)
+                });
+            }
+            // Selecionar um novo versículo
+            setCurrentVerse(verses[Math.floor(Math.random() * verses.length)]);
+            // Limpar a URL do blob anterior ao desmontar
+            return () => { if (currentBlobUrl.current) URL.revokeObjectURL(currentBlobUrl.current); };
+        }, [currentSong]);
+
+        // Efeitos: Salvar no localStorage
+        useEffect(() => { localStorage.setItem('gdm-favorites', JSON.stringify(favorites)); }, [favorites]);
+        useEffect(() => { 
+            if (audioRef.current) audioRef.current.volume = isMuted ? 0 : volume / 100;
+            localStorage.setItem('gdm-volume', String(volume));
+            localStorage.setItem('gdm-muted', String(isMuted)); 
+        }, [volume, isMuted]);
+
+        // Função: Procurar (Seek) na barra de progresso
+        const handleSeek = (e) => {
+            if (audioRef.current && duration) {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                audioRef.current.currentTime = ((clientX - rect.left) / rect.width) * duration;
+            }
+        };
+
+        // Função: Alternar favorito
+        const toggleFavorite = () => {
+            if (!currentSong) return;
+            // CORREÇÃO: Usar 'url' como ID único
+            const isFav = favorites.some(f => f.url === currentSong.url);
+            setFavorites(isFav ? favorites.filter(f => f.url !== currentSong.url) : [...favorites, currentSong]);
+        };
+        
+         // --- Lógica de Chromecast & Comando de Voz ---
+        useEffect(() => {
+            // Verificar disponibilidade do Chromecast (Remote Playback API)
+            if ('remote' in navigator) {
+                navigator.remote.watchAvailability(available => setIsCastingAvailable(available)).catch(() => setIsCastingAvailable(false));
+            }
+        }, []);
+        
+        const handleCast = () => {
+             if (audioRef.current) {
+                navigator.remote.prompt().then(() => {
+                    if(audioRef.current.remote?.state === 'connected') setIsCasting(true);
+                    audioRef.current.remote.onstatechange = () => setIsCasting(audioRef.current.remote.state === 'connected');
+                }).catch(() => setIsCasting(false));
+            }
+        };
+        
+        const handleVoiceCommand = () => {
+             const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRecognition) { console.warn("Comando de voz não suportado neste navegador."); return; }
+            
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'pt-BR';
+            recognition.start();
+            setIsListening(true);
+            
+            recognition.onresult = (event) => {
+                const command = event.results[0][0].transcript.toLowerCase();
+                // CORREÇÃO: Usar 'setIsPlaying' para mudar o estado
+                if (command.includes('tocar') || command.includes('play')) setIsPlaying(true);
+                else if (command.includes('pausar')) setIsPlaying(false);
+                else if (command.includes('próxima')) handleNext();
+                else if (command.includes('anterior')) handlePrev();
+            };
+            
+            recognition.onend = () => setIsListening(false);
+            recognition.onerror = () => setIsListening(false);
+        };
+
+        // ADICIONADO: Handler para o clique no botão de instalar
+        const handleInstallClick = () => {
+            if (!installPrompt) return;
+            installPrompt.prompt();
+            installPrompt.userChoice.then((choiceResult) => {
+                if (choiceResult.outcome === 'accepted') {
+                    console.log('Utilizador aceitou instalar o PWA');
+                } else {
+                    console.log('Utilizador recusou instalar o PWA');
+                }
+                setInstallPrompt(null); // Só pode ser usado uma vez
+            });
+        };
+
+        // Renderização principal do App
+        return (
+            React.createElement('div', { className: "min-h-screen dark:text-white text-slate-900 antialiased" },
+                // CORREÇÃO: Usar 'currentSong?.url' em vez do caminho relativo
+                React.createElement('audio', { ref: audioRef, src: currentSong?.url, preload: "metadata", crossOrigin: "anonymous" }),
+                React.createElement('main', { className: "max-w-7xl mx-auto p-4 md:p-5" },
+                    React.createElement('div', { className: "grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-5 items-start" },
+                        // Coluna Principal (Player)
+                        React.createElement('div', { className: "flex flex-col gap-5" },
+                            React.createElement('section', { className: "bg-white dark:bg-[#111a36] rounded-2xl p-5 border border-slate-200 dark:border-yellow-500/15 shadow-2xl" },
+                                // ADICIONADO: Passar o handler de instalação para o Header
+                                React.createElement(Header, { onVerifyClick: () => setIsModalOpen(true), onThemeToggle: handleThemeToggle, isDarkMode: isDarkMode, onInstallClick: installPrompt ? handleInstallClick : null }),
+                                React.createElement('div', { className: "mt-3 flex flex-col gap-3" },
+                                    React.createElement(PlayerDisplay, { albumArtUrl: albumArt, title: currentSong?.title, artist: currentSong?.artist, currentTime: currentTime, duration: duration, onSeek: handleSeek }),
+                                    React.createElement(PlayerControls, { 
+                                        isPlaying, 
+                                        isShuffling, 
+                                        // CORREÇÃO: Usar 'url' como ID
+                                        isFavorite: favorites.some(f => f.url === currentSong?.url), 
+                                        repeatMode, 
+                                        // CORREÇÃO: O botão de play/pause deve apenas mudar o *estado*
+                                        onPlayPause: () => setIsPlaying(p => !p), 
+                                        onNext: handleNext, 
+                                        onPrev: handlePrev, 
+                                        onShuffle: () => setIsShuffling(!isShuffling), 
+                                        onFavorite: toggleFavorite, 
+                                        onRepeatToggle: () => setRepeatMode(m => m === 'all' ? 'one' : 'all'), 
+                                        // CORREÇÃO: Usar 'url' para download
+                                        onDownload: () => { 
+                                            const l=document.createElement('a');
+                                            l.href=currentSong.url;
+                                            l.download=`${currentSong.title}.mp3`;
+                                            l.setAttribute('target', '_blank'); // Boa prática para cross-origin
+                                            l.click(); 
+                                        }, 
+                                        onCast: handleCast, 
+                                        isCastingAvailable: isCastingAvailable, 
+                                        isCasting: isCasting, 
+                                        onVoiceCommand: handleVoiceCommand, 
+                                        isListening: isListening 
+                                    }),
+                                    React.createElement(VolumeControl, { volume, isMuted, onVolumeChange: setVolume, onMuteToggle: () => setIsMuted(!isMuted) }),
+                                    React.createElement(ShareButtons, null),
+                                    currentVerse && React.createElement(BibleVerse, { text: currentVerse.text, reference: currentVerse.reference }),
+                                    React.createElement(AudioVisualizer, { isPlaying, audioRef })
+                                ),
+                                // Gatilho da playlist em telemóvel
+                                React.createElement('div', { className: "lg:hidden mt-4" },
+                                    React.createElement(MobilePlaylistTrigger, { currentSong, albumArtUrl: albumArt, onClick: () => setIsMobilePlaylistOpen(true) })
+                                )
+                            )
+                        ),
+                        // Barra Lateral (Playlist em Desktop)
+                        React.createElement('aside', { className: "hidden lg:flex bg-white dark:bg-[#111a36] rounded-2xl p-5 border border-slate-200 dark:border-yellow-500/15 shadow-2xl lg:sticky top-5 h-auto lg:max-h-[calc(100vh-40px)] flex-col" },
+                            React.createElement(Playlist, { songs, currentIndex, onSongSelect: (i) => {setCurrentIndex(i); setIsMobilePlaylistOpen(false)}, isMobile: false })
+                        )
+                    )
+                ),
+                // Overlays (Playlist móvel, Modal de Verificação, WhatsApp)
+                isMobilePlaylistOpen && React.createElement(Playlist, { songs, currentIndex, onSongSelect: (i) => {setCurrentIndex(i); setIsMobilePlaylistOpen(false)}, isMobile: true, onClose: () => setIsMobilePlaylistOpen(false) }),
+                React.createElement(FloatingWhatsappButton, null),
+                isModalOpen && React.createElement(VerifyModal, { isOpen: isModalOpen, onClose: () => setIsModalOpen(false), songs })
+            )
+        );
+    };
+
+    // Montar a aplicação React
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(React.createElement(App));
+  </script>
+</body>
+</html>

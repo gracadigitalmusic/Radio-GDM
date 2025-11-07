@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="Graça Digital Music — Rádio Cristã com Louvor e Adoração" />
+  <title>🎵 Graça Digital Music — Rádio Cristã</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    :root {
+      --accent1: #00f0ff;
+      --accent2: #ff00c8;
+    }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: radial-gradient(circle at top right, #0b1022, #070417 60%);
+      color: #f0f0f0;
+      transition: background 0.4s, color 0.4s;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 1rem;
+    }
+
+    body.light-mode {
+      background: linear-gradient(to bottom right, #e9f0ff, #fff);
+      color: #222;
+    }
+
+    .player-container {
+      width: 100%;
+      max-width: 1200px;
+      display: grid;
+      grid-template-columns: 1fr 300px;
+      gap: 1.5rem;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 1.5rem;
+      padding: 2rem;
+      backdrop-filter: blur(15px);
+      border: 1px solid rgba(255,255,255,0.1);
+      box-shadow: 0 0 40px rgba(0,255,255,0.15);
+      transition: all 0.4s ease;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    header img {
+      width: 60px;
+      height: 60px;
+      border-radius: 12px;
+    }
+
+    .theme-toggle {
+      padding: 0.5rem 0.7rem;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.1);
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .theme-toggle:hover {
+      background: rgba(255,255,255,0.25);
+    }
+
+    .controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 1rem;
+      flex: 1;
+    }
+
+    .buttons-row button {
+      background: linear-gradient(135deg, var(--accent1), var(--accent2));
+      color: #000;
+      border: none;
+      padding: 0.8rem 1.2rem;
+      border-radius: 2rem;
+      cursor: pointer;
+      box-shadow: 0 0 20px rgba(0,255,255,0.3);
+      transition: transform 0.15s, box-shadow 0.3s;
+    }
+
+    .buttons-row button:hover {
+      transform: scale(1.05);
+      box-shadow: 0 0 25px rgba(255,0,200,0.5);
+    }
+
+    .share-buttons {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+      margin-top: 1rem;
+    }
+
+    .share-buttons button {
+      background: rgba(255,255,255,0.1);
+      border-radius: 50%;
+      width: 48px;
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 0.15s, background 0.2s;
+    }
+
+    .share-buttons button:hover {
+      background: rgba(255,255,255,0.25);
+      transform: scale(1.1);
+    }
+
+    .progress-container {
+      width: 100%;
+      height: 8px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 999px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent1), var(--accent2));
+      border-radius: 999px;
+    }
+
+    .playlist {
+      background: rgba(255,255,255,0.05);
+      border-radius: 1rem;
+      padding: 1rem;
+      overflow-y: auto;
+      max-height: 500px;
+    }
+
+    .playlist button {
+      display: block;
+      width: 100%;
+      text-align: left;
+      padding: 0.4rem 0.6rem;
+      border-radius: 8px;
+      margin-bottom: 0.3rem;
+      transition: background 0.2s;
+      cursor: pointer;
+    }
+
+    .playlist .active-song {
+      background: linear-gradient(90deg, var(--accent1), var(--accent2));
+      color: #000;
+      font-weight: 600;
+    }
+
+    @media (max-width: 850px) {
+      .player-container {
+        grid-template-columns: 1fr;
+      }
+      .playlist {
+        max-height: 300px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="player-container">
+    <section class="flex flex-col justify-between">
+      <header>
+        <div class="flex items-center gap-3">
+          <img src="Logo.png" alt="Logo Graça Digital">
+          <div>
+            <h1 class="text-lg font-semibold">Graça Digital Music</h1>
+            <p class="text-sm opacity-70">Rádio Cristã — Louvor e Adoração</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="https://www.youtube.com/@gra%C3%A7adigitalmusic" target="_blank" class="flex items-center gap-1 bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded-full text-sm font-semibold shadow-md">
+            <i data-lucide="youtube"></i> YouTube
+          </a>
+          <button id="verify-btn" class="theme-toggle" title="Verificar músicas"><i data-lucide="check-circle"></i></button>
+          <button id="theme-toggle" class="theme-toggle"><i id="theme-icon" data-lucide="sun"></i></button>
+        </div>
+      </header>
+
+      <div class="controls">
+        <h2 id="song-title" class="text-xl font-semibold truncate">Carregando...</h2>
+        <p id="song-artist" class="opacity-70">Graça Digital Music</p>
+
+        <div class="progress-container" id="progress-container">
+          <div class="progress-bar" id="progress-bar"></div>
+        </div>
+        <div class="flex justify-between text-xs opacity-70 mt-1 w-full">
+          <span id="current-time">00:00</span>
+          <span id="duration">00:00</span>
+        </div>
+
+        <div class="buttons-row mt-4 flex flex-wrap justify-center gap-3">
+          <button id="prev-btn"><i data-lucide="skip-back"></i></button>
+          <button id="play-pause-btn"><i id="play-icon" data-lucide="play"></i><i id="pause-icon" data-lucide="pause" class="hidden"></i></button>
+          <button id="next-btn"><i data-lucide="skip-forward"></i></button>
+          <button id="shuffle-btn" class="opacity-80"><i data-lucide="shuffle"></i></button>
+          <button id="favorite-btn"><i data-lucide="heart"></i></button>
+        </div>
+
+        <div class="share-buttons">
+          <button id="share-whatsapp" title="WhatsApp"><i data-lucide="message-circle"></i></button>
+          <button id="share-telegram" title="Telegram"><i data-lucide="send"></i></button>
+          <button id="share-copy" title="Copiar Link"><i data-lucide="link"></i></button>
+        </div>
+
+        <p class="text-center text-sm opacity-80 mt-2">
+          🎵 “Sinta a presença de Deus através da música! Ouça agora a Rádio <strong>Graça Digital Music</strong> e seja abençoado!”
+        </p>
+      </div>
+
+      <audio id="audio-player" preload="metadata"></audio>
+    </section>
+
+    <aside class="playlist">
+      <input id="search-song" type="text" placeholder="Buscar música..." class="w-full p-2 mb-2 rounded bg-transparent border border-white/10 text-sm focus:outline-none">
+      <div id="playlist-songs"></div>
+    </aside>
+  </main>
+
+  <!-- Modal da verificação -->
+  <div id="log-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+    <div class="modal-content relative w-full max-w-2xl border rounded-2xl p-5 md:p-8 backdrop-blur-lg bg-white/5">
+      <button id="close-modal-btn" class="absolute top-4 right-4 p-2 rounded-full hover:bg-white/10">
+        <i data-lucide="x"></i>
+      </button>
+      <h3 class="text-xl font-semibold mb-4">Relatório de Músicas</h3>
+      <div id="log-content" class="text-sm max-h-80 overflow-y-auto space-y-2 text-white/90"></div>
+    </div>
+  </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const audio = document.getElementById('audio-player');
+  const playBtn = document.getElementById('play-pause-btn');
+  const playIcon = document.getElementById('play-icon');
+  const pauseIcon = document.getElementById('pause-icon');
+  const nextBtn = document.getElementById('next-btn');
+  const prevBtn = document.getElementById('prev-btn');
+  const shuffleBtn = document.getElementById('shuffle-btn');
+  const favoriteBtn = document.getElementById('favorite-btn');
+  const progress = document.getElementById('progress-bar');
+  const progressContainer = document.getElementById('progress-container');
+  const currentTimeEl = document.getElementById('current-time');
+  const durationEl = document.getElementById('duration');
+  const songTitle = document.getElementById('song-title');
+  const songArtist = document.getElementById('song-artist');
+  const playlistEl = document.getElementById('playlist-songs');
+  const search = document.getElementById('search-song');
+  const themeToggle = document.getElementById('theme-toggle');
+  const themeIcon = document.getElementById('theme-icon');
+
+  // === Banco de músicas ===
+  window.musicDatabase = [
+    { title: "Nada Pode Nos Separar V1", artist: "Vitor Hugo", id_mp3: "Nada Pode Nos Separar V1" },
+    { title: "Nova Vida V1", artist: "Vitor Hugo", id_mp3: "Nova Vida V1" },
+    { title: "O Senhor é Meu Pastor Blues v2", artist: "Vitor Hugo", id_mp3: "O Senhor é Meu Pastor Blues v2" },
+    { title: "Cristo Rei, Jesus é o Senhor!", artist: "Vitor Hugo", id_mp3: "Cristo Rei, Jesus é o Senhor!" },
+    { title: "Descanso na Tempestade", artist: "Vitor Hugo", id_mp3: "Descanso na Tempestade" },
+    { title: "Regozijai", artist: "Vitor Hugo", id_mp3: "Regozijai" },
+    { title: "Ele Cuida de Mim v1", artist: "Vitor Hugo", id_mp3: "Ele Cuida de Mim v1" }
+  ];
+
+  window.currentIndex = 0;
+  window.isShuffling = true;
+  let isPlaying = false;
+  let favorites = JSON.parse(localStorage.getItem('favorites') || '[]');
+
+  const buildUrl = (file) => `music/${encodeURIComponent(file)}.mp3`;
+  const formatTime = (t) => !isFinite(t) ? "00:00" : `${String(Math.floor(t/60)).padStart(2,'0')}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+
+  function updateIcons() {
+    playIcon.classList.toggle('hidden', isPlaying);
+    pauseIcon.classList.toggle('hidden', !isPlaying);
+  }
+
+  function loadSong(i) {
+    const s = window.musicDatabase[i];
+    songTitle.textContent = s.title;
+    songArtist.textContent = s.artist;
+    audio.src = buildUrl(s.id_mp3);
+    updatePlaylistHighlight(i);
+    updateFavoriteIcon();
+  }
+
+  function updatePlaylistHighlight(index) {
+    [...playlistEl.children].forEach((btn, idx) => btn.classList.toggle('active-song', idx === index));
+  }
+
+  async function playSong() {
+    try { await audio.play(); isPlaying = true; updateIcons(); }
+    catch { console.warn("Autoplay bloqueado até interação do usuário."); }
+  }
+  function pauseSong() { audio.pause(); isPlaying = false; updateIcons(); }
+  function togglePlay() { isPlaying ? pauseSong() : playSong(); }
+
+  function nextSong() {
+    window.currentIndex = window.isShuffling ? Math.floor(Math.random()*window.musicDatabase.length)
+      : (window.currentIndex + 1) % window.musicDatabase.length;
+    loadSong(window.currentIndex); playSong();
+  }
+
+  function prevSong() {
+    window.currentIndex = (window.currentIndex - 1 + window.musicDatabase.length) % window.musicDatabase.length;
+    loadSong(window.currentIndex); playSong();
+  }
+
+  function updateProgress() {
+    if (audio.duration) {
+      progress.style.width = (audio.currentTime / audio.duration * 100) + "%";
+      currentTimeEl.textContent = formatTime(audio.currentTime);
+      durationEl.textContent = formatTime(audio.duration);
+    }
+  }
+  function seek(e) {
+    if (!audio.duration) return;
+    const pct = (e.clientX - progressContainer.getBoundingClientRect().left) / progressContainer.offsetWidth;
+    audio.currentTime = pct * audio.duration;
+  }
+
+  progressContainer.addEventListener('click', seek);
+  audio.addEventListener('timeupdate', updateProgress);
+  audio.addEventListener('ended', nextSong);
+  playBtn.onclick = togglePlay; nextBtn.onclick = nextSong; prevBtn.onclick = prevSong;
+
+  shuffleBtn.onclick = () => {
+    window.isShuffling = !window.isShuffling;
+    shuffleBtn.classList.toggle('text-cyan-400', window.isShuffling);
+  };
+
+  function updateFavoriteIcon() {
+    const s = window.musicDatabase[window.currentIndex];
+    const isFav = favorites.some(f => f.id_mp3 === s.id_mp3);
+    favoriteBtn.style.color = isFav ? '#ff00c8' : '';
+  }
+
+  favoriteBtn.onclick = () => {
+    const s = window.musicDatabase[window.currentIndex];
+    const idx = favorites.findIndex(f => f.id_mp3 === s.id_mp3);
+    if (idx >= 0) favorites.splice(idx, 1); else favorites.push(s);
+    localStorage.setItem('favorites', JSON.stringify(favorites));
+    updateFavoriteIcon();
+  };
+
+  window.musicDatabase.forEach((s, i) => {
+    const btn = document.createElement('button');
+    btn.textContent = s.title;
+    btn.onclick = () => { window.currentIndex = i; loadSong(i); playSong(); };
+    playlistEl.appendChild(btn);
+  });
+
+  search.addEventListener('input', e => {
+    const t = e.target.value.toLowerCase();
+    [...playlistEl.children].forEach(btn => btn.style.display = btn.textContent.toLowerCase().includes(t)?'':'none');
+  });
+
+  themeToggle.onclick = () => {
+    document.body.classList.toggle('light-mode');
+    const isLight = document.body.classList.contains('light-mode');
+    themeIcon.setAttribute('data-lucide', isLight ? 'moon' : 'sun');
+    lucide.createIcons();
+  };
+
+  // === Compartilhamento ===
+  const shareWhatsApp = document.getElementById('share-whatsapp');
+  const shareTelegram = document.getElementById('share-telegram');
+  const shareCopy = document.getElementById('share-copy');
+
+  const shareTextFull = encodeURIComponent(`🎵 Sinta a presença de Deus através da música!
+Ouça agora a Rádio Graça Digital Music — um canal de louvor e adoração.
+🌟 Deixe que o amor de Cristo renove sua alma!
+👉 Acesse: https://graca-digital-radio.netlify.app/
+📺 YouTube: https://www.youtube.com/@gra%C3%A7adigitalmusic`);
+
+  shareWhatsApp.onclick = () => window.open(`https://api.whatsapp.com/send?text=${shareTextFull}`, '_blank');
+  shareTelegram.onclick = () => window.open(`https://t.me/share/url?url=${encodeURIComponent(window.location.href)}&text=${shareTextFull}`, '_blank');
+  shareCopy.onclick = () => {
+    navigator.clipboard.writeText("🎵 Rádio Graça Digital Music — https://graca-digital-radio.netlify.app/");
+    shareCopy.innerHTML = '<i data-lucide="check"></i>';
+    lucide.createIcons();
+    setTimeout(() => { shareCopy.innerHTML = '<i data-lucide="link"></i>'; lucide.createIcons(); }, 2000);
+  };
+
+  // === Verificação de músicas (idêntica ao original) ===
+  const verifyBtn = document.getElementById('verify-btn');
+  const logModal = document.getElementById('log-modal');
+  const closeModalBtn = document.getElementById('close-modal-btn');
+  const logContent = document.getElementById('log-content');
+  let isCheckingSongs = false;
+
+  function checkSong(song) {
+    return new Promise((resolve) => {
+      const tempAudio = new Audio();
+      let resolved = false;
+      const timer = setTimeout(() => { if(resolved)return;resolved=true;tempAudio.src="";resolve({title:song.title,id_mp3:song.id_mp3,status:'timeout'});},5000);
+      tempAudio.onerror=()=>{if(resolved)return;resolved=true;clearTimeout(timer);tempAudio.src="";resolve({title:song.title,id_mp3:song.id_mp3,status:'error'});};
+      tempAudio.onloadedmetadata=()=>{if(resolved)return;resolved=true;clearTimeout(timer);tempAudio.src="";resolve({title:song.title,id_mp3:song.id_mp3,status:'ok'});};
+      tempAudio.src=`music/${encodeURIComponent(song.id_mp3)}.mp3`;
+    });
+  }
+
+  async function runSongCheck(){
+    if(isCheckingSongs)return;
+    isCheckingSongs=true;
+    logContent.innerHTML='Iniciando verificação... <i data-lucide="loader-2" class="inline-block animate-spin"></i>';
+    logModal.classList.remove('hidden');
+    lucide.createIcons();
+
+    const brokenSongs=[]; let okCount=0; const total=window.musicDatabase.length;
+    for(let i=0;i<total;i++){
+      const s=window.musicDatabase[i];
+      logContent.innerHTML=`<div>Verificando ${i+1} de ${total}:</div><div class='truncate text-sm text-white/80'>${s.title}</div><i data-lucide="loader-2" class="inline-block animate-spin mt-2"></i>`;
+      lucide.createIcons();
+      const r=await checkSong(s);
+      if(r.status!=='ok')brokenSongs.push(r); else okCount++;
+    }
+    displayLogReport(brokenSongs,okCount,total);
+    isCheckingSongs=false;
+  }
+
+  function displayLogReport(broken, ok, total){
+    if(broken.length===0){
+      logContent.innerHTML=`<h4 class='font-bold text-lg text-green-400 mb-2'>Verificação Concluída!</h4><p>${ok} de ${total} músicas verificadas e todas estão OK.</p>`;
+    }else{
+      let html=`<h4 class='font-bold text-lg text-red-400 mb-2'>Verificação Concluída</h4><p>${ok} de ${total} músicas OK.</p><p class='font-semibold mt-2'>${broken.length} com erro:</p><ul class='list-disc pl-5 mt-2 space-y-1 text-xs'>`;
+      broken.forEach(s=>{
+        const reason=s.status==='error'?'Arquivo não encontrado':'Timeout (carregamento lento)';
+        html+=`<li><strong>${s.title}</strong> (ID: ${s.id_mp3}) - <span class='text-red-400'>${reason}</span></li>`;
+      });
+      html+='</ul>'; logContent.innerHTML=html;
+    }
+  }
+
+  closeModalBtn.onclick=()=>logModal.classList.add('hidden');
+  verifyBtn.onclick=()=>{ if(!isCheckingSongs) runSongCheck(); };
+
+  loadSong(window.currentIndex);
+  lucide.createIcons();
+});
+
+</script>
+
+</body>
+</html>

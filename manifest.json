@@ -1,0 +1,21 @@
+{
+  "name": "Graça Digital Music",
+  "short_name": "Graça Digital",
+  "description": "Rádio Cristã — Louvor e Adoração",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#0a0f2c",
+  "theme_color": "#111a36",
+  "icons": [
+    {
+      "src": "Logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "Logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
